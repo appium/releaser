@@ -5,6 +5,8 @@ const execFileAsync = promisify(execFile);
 const MAX_OUTPUT = 64 * 1024 * 1024;
 // User settings that would change the output being parsed.
 const SETTINGS = ['-c', 'core.quotePath=false', '-c', 'log.showSignature=false'];
+// Lists a merge only if it differs from the automatic one, e.g. by resolving a conflict.
+const SKIP_CLEAN_MERGES = ['--diff-merges=remerge', '--diff-filter=ACDMRT', '--no-patch'];
 
 export interface PathQuery {
   /** Repo-relative directory. */
@@ -50,7 +52,7 @@ export class GitRepository {
   }
 
   listCommitSubjects({from, to, ...paths}: PathQuery & {from: string; to: string}): Promise<string[]> {
-    return this.listLines('log', '--no-merges', '--format=%s', `${from}..${to}`, '--', ...buildPathspecs(paths));
+    return this.listLines('log', ...SKIP_CLEAN_MERGES, '--format=%s', `${from}..${to}`, '--', ...buildPathspecs(paths));
   }
 
   private async run(...args: string[]): Promise<string> {

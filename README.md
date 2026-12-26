@@ -13,7 +13,7 @@ npx @appium/releaser plan --json
 ```
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
-Run `npx @appium/releaser --help` for all options. The clone needs the full history and tags.
+Run `npx @appium/releaser --help` for all options. The clone needs the full history and tags, and Git 2.36+.
 
 A package is released if its files changed since its own last `name@version` tag, or if a local dependency of it is
 released. A `peerDependencies` entry counts only with the `workspace:` protocol. The bump level comes from the
