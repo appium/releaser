@@ -1,0 +1,64 @@
+// Each component owns the files in `metadata.paths`; each `a -> b` below ALLOWS a to import b.
+// Adapters do I/O, domains are pure and declare what they need, `commands` connects the two.
+model {
+  releaser = container '@appium/releaser' {
+    api = component 'api' {
+      description 'Public programmatic surface of the package'
+      metadata { paths 'lib/index.ts' }
+    }
+    cli = component 'cli' {
+      description 'Argument parsing, console output and exit codes'
+      metadata { paths 'lib/cli/**' }
+    }
+    commands = component 'commands' {
+      description 'Use cases: the only place that connects adapters to the domains'
+      metadata { paths 'lib/commands/**' }
+    }
+    config = component 'config' {
+      description 'releaser.config.json: loading and strict validation'
+      metadata { paths 'lib/config/**' }
+    }
+    planning = component 'planning' {
+      description 'Pure: decides which packages get released and to what version, reading the history through the ReleaseHistory port that it declares'
+      metadata { paths 'lib/planning/**' }
+    }
+    report = component 'report' {
+      description 'Pure: renders a plan as console text or markdown'
+      metadata { paths 'lib/report/**' }
+    }
+    versions = component 'versions' {
+      description 'Pure: version increments, and the tag and release commit formats that stay compatible with lerna'
+      metadata { paths 'lib/versions/**' }
+    }
+    workspaces = component 'workspaces' {
+      description 'Pure: workspace manifests and the graph of local dependencies, read through the FileSource port that it declares'
+      metadata { paths 'lib/workspaces/**' }
+    }
+    git = component 'git' {
+      description 'Adapter: the only code that runs the git CLI'
+      metadata { paths 'lib/git/**' }
+    }
+    conventions = component 'conventions' {
+      description 'Adapter: the only code that uses the conventional-commits libraries'
+      metadata { paths 'lib/conventions/**' }
+    }
+  }
+
+  releaser.api -> releaser.commands
+  releaser.api -> releaser.config
+  releaser.api -> releaser.planning
+  releaser.api -> releaser.report
+  releaser.api -> releaser.versions
+  releaser.cli -> releaser.commands
+  releaser.cli -> releaser.report
+  releaser.commands -> releaser.config
+  releaser.commands -> releaser.conventions
+  releaser.commands -> releaser.git
+  releaser.commands -> releaser.planning
+  releaser.commands -> releaser.workspaces
+  releaser.config -> releaser.conventions
+  releaser.conventions -> releaser.versions
+  releaser.planning -> releaser.versions
+  releaser.planning -> releaser.workspaces
+  releaser.report -> releaser.planning
+}

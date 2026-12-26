@@ -1,0 +1,45 @@
+# Agent guide
+
+`@appium/releaser` replaces `lerna` releases in the `appium`, `appium-ios` and `appium-android` monorepos.
+
+## Commands
+
+`npm run build`, `npm run lint`, `npm run format`, `npm run arch:check`, `npm test`. Run all of them before
+finishing. `npm run replay -- <repo>` compares plans with the release history of a monorepo checkout; run it after
+changing what gets released or to what version.
+
+## Architecture
+
+`architecture/*.c4` is the source of truth for the component boundaries of `lib/`
+([`@appium/archward`](https://www.npmjs.com/package/@appium/archward)).
+
+| Kind | Components | Rule |
+|---|---|---|
+| Adapters | `git`, `conventions` | The only code that does I/O or wraps third-party release libraries |
+| Domains | `versions`, `workspaces`, `planning`, `report` | Pure; declare what they need as ports (`FileSource`, `ReleaseHistory`) |
+| Orchestration | `commands` | The only place that connects adapters to domains |
+| Entry points | `cli`, `api` | Parse input and print; no release logic |
+
+- Before adding or moving code, find the owning component (`metadata.paths`) and respect its allowed dependencies.
+- A domain is one directory, used through its `index.ts` only (lint enforces it). It exports what others need and
+  nothing else. Files inside a domain import their siblings directly, never the barrel.
+- Fix a failing check by changing the code. Add an edge to the model only if the dependency is intended, and explain
+  why in the PR description.
+- Test a domain through its `index.ts`, with fakes for its ports. Real git repositories belong in adapter and
+  `commands` tests.
+
+## Constraints
+
+- Stay compatible with `lerna`, so that going back is a plain revert: annotated `name@version` tags, `chore: publish`
+  commits, the same `CHANGELOG.md` layout.
+- Keep dependencies minimal and at their latest release. A new one must clearly pay for itself; prefer Node built-ins,
+  the `git`/`npm`/`gh` CLIs or a few lines of our own.
+- TypeScript and its settings come from `@appium/tsconfig`; do not declare `typescript` here.
+- Node 24+. There is no lockfile.
+
+## Code style
+
+- Function and method names start with a verb.
+- In a module, exported members come first and private helpers after them.
+- Comments are one or two lines.
+- Use `node:fs/promises`; no `*Sync` calls, also in tests.

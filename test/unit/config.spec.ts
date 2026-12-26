@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {describe, it} from 'node:test';
+
+import {parseConfig} from '../../lib/config/index.js';
+
+describe('config', function () {
+  it('should default to no rules', function () {
+    assert.deepEqual(parseConfig({}), {ignoreChanges: [], skipIfOnlyCommits: [], changelogTypes: undefined});
+  });
+
+  it('should reject unknown keys', function () {
+    assert.throws(() => parseConfig({ignoreChange: []}), /unknown keys: ignoreChange/);
+  });
+
+  it('should reject globs that git pathspecs cannot express', function () {
+    assert.throws(() => parseConfig({ignoreChanges: ['!a']}), /braces or negation/);
+    assert.throws(() => parseConfig({ignoreChanges: ['*.{md,txt}']}), /braces or negation/);
+  });
+
+  it('should reject changelog type settings that the preset ignores', function () {
+    const changelogTypes = [{type: 'chore', hidden: true}];
+    assert.throws(() => parseConfig({changelogTypes}), /unknown keys in the "chore" changelog type: hidden/);
+  });
+});

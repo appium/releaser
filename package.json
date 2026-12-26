@@ -1,0 +1,80 @@
+{
+  "name": "@appium/releaser",
+  "version": "0.0.0",
+  "description": "Versions and releases the packages of Appium monorepos from conventional commits",
+  "keywords": [
+    "appium",
+    "conventional-commits",
+    "monorepo",
+    "release",
+    "workspaces"
+  ],
+  "homepage": "https://appium.io",
+  "bugs": {
+    "url": "https://github.com/appium/releaser/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "https://github.com/appium",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/appium/releaser.git"
+  },
+  "bin": {
+    "appium-releaser": "./bin/appium-releaser.js"
+  },
+  "files": [
+    "bin",
+    "build/lib",
+    "lib",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "main": "./build/lib/index.js",
+  "types": "./build/lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./build/lib/index.d.ts",
+      "import": "./build/lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "arch:baseline": "archward . --update-baseline",
+    "arch:check": "archward .",
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "format": "oxfmt -c oxfmt.config.mjs .",
+    "format:check": "oxfmt -c oxfmt.config.mjs --check .",
+    "lint": "oxlint -c oxlint.config.mjs .",
+    "lint:fix": "oxlint -c oxlint.config.mjs --fix .",
+    "prepare": "npm run build",
+    "replay": "node scripts/replay.mjs",
+    "test": "node --test --enable-source-maps --test-timeout=60000 \"./build/test/unit/**/*.spec.js\""
+  },
+  "dependencies": {
+    "conventional-changelog-conventionalcommits": "^10.4.3",
+    "conventional-recommended-bump": "^12.1.1",
+    "semver": "^7.8.6"
+  },
+  "devDependencies": {
+    "@appium/archward": "^1.2.0",
+    "@appium/oxc-config": "^2.0.2",
+    "@appium/semantic-release-config": "^2.0.0",
+    "@appium/tsconfig": "^2.0.0",
+    "@types/node": "^26.6.12",
+    "@types/semver": "^7.8.0"
+  },
+  "overrides": {
+    "@semantic-release/changelog": "^8.0.0",
+    "@semantic-release/git": "^12.0.0",
+    "conventional-changelog-conventionalcommits": "$conventional-changelog-conventionalcommits",
+    "semantic-release": "^26.0.3"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0",
+    "npm": ">=10"
+  }
+}

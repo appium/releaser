@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import {describe, it} from 'node:test';
+
+import {collectWithDependents, type FileSource, mapDependents, readWorkspaces} from '../../lib/workspaces/index.js';
+
+function createSource(files: Record<string, unknown>): FileSource {
+  return {
+    listFiles: async () => Object.keys(files),
+    readFile: async (file) => JSON.stringify(files[file]),
+  };
+}
+
+const ROOT = {workspaces: ['packages/*']};
+
+describe('workspaces', function () {
+  it('should read the declared workspaces only', async function () {
+    const workspaces = await readWorkspaces(
+      createSource({
+        'package.json': ROOT,
+        'packages/b/package.json': {name: 'b', version: '1.0.0', private: true},
+        'packages/a/package.json': {name: 'a', version: '2.0.0'},
+        'packages/a/test/fixture/package.json': {name: 'fixture'},
+        'packages/unversioned/package.json': {name: 'unversioned', private: true},
+      }),
+    );
+    assert.deepEqual(
+      workspaces.map(({name, dir, private: isPrivate}) => [name, dir, isPrivate]),
+      [
+        ['a', 'packages/a', false],
+        ['b', 'packages/b', true],
+      ],
+    );
+  });
+
+  it('should require a version of a public package', async function () {
+    const source = createSource({'package.json': ROOT, 'packages/a/package.json': {name: 'a'}});
+    await assert.rejects(readWorkspaces(source), /needs a "name" and a "version"/);
+  });
+
+  it('should collect transitive dependents with a matching range', async function () {
+    const workspaces = await readWorkspaces(
+      createSource({
+        'package.json': ROOT,
+        'packages/a/package.json': {name: 'a', version: '2.0.0'},
+        'packages/b/package.json': {name: 'b', version: '1.0.0', dependencies: {a: '^2.0.0'}},
+        'packages/c/package.json': {name: 'c', version: '1.0.0', devDependencies: {b: '^1.0.0'}},
+        'packages/old/package.json': {name: 'old', version: '1.0.0', dependencies: {a: '^1.0.0'}},
+      }),
+    );
+    const released = collectWithDependents(['a'], mapDependents(workspaces));
+    assert.deepEqual([...released], ['a', 'b', 'c']);
+  });
+
+  it('should follow a peer dependency only if it uses the workspace protocol', async function () {
+    const workspaces = await readWorkspaces(
+      createSource({
+        'package.json': ROOT,
+        'packages/a/package.json': {name: 'a', version: '2.0.0'},
+        'packages/linked/package.json': {name: 'linked', version: '1.0.0', peerDependencies: {a: 'workspace:^'}},
+        'packages/plain/package.json': {name: 'plain', version: '1.0.0', peerDependencies: {a: '^2.0.0'}},
+      }),
+    );
+    assert.deepEqual([...collectWithDependents(['a'], mapDependents(workspaces))], ['a', 'linked']);
+  });
+});
