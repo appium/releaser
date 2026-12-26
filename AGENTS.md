@@ -60,7 +60,7 @@ Keep `README.md` to what is needed to start using the tool; details go into `doc
   commits, the same `CHANGELOG.md` layout.
 - Keep dependencies minimal and current. A new one must clearly pay for itself; prefer Node built-ins, the
   `git`/`npm`/`gh` CLIs or a few lines of our own.
-- `dependencies` are pinned exactly and ship inside the package (`bundleDependencies`), so users get the tested tree.
+- `dependencies` ship inside the package (`bundleDependencies`), so users get the tree the release was built with.
   A fix in a transitive dependency reaches them only with a new release, e.g. of a `chore:` commit.
 - `.npmrc` leaves out versions younger than 3 days, `@appium/*` excepted. For an urgent security fix, add the package
   to `min-release-age-exclude` for as long as needed.
