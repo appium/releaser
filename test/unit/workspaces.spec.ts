@@ -37,6 +37,13 @@ describe('workspaces', function () {
     await assert.rejects(readWorkspaces(source), /needs a "name" and a "version"/);
   });
 
+  it('should reject a name that npm would not accept', async function () {
+    for (const name of ['a|b', 'a`b', 'a\nb', '-a', '@scope/a b']) {
+      const source = createSource({'package.json': ROOT, 'packages/a/package.json': {name, version: '1.0.0'}});
+      await assert.rejects(readWorkspaces(source), /invalid "name"/);
+    }
+  });
+
   it('should collect transitive dependents with a matching range', async function () {
     const workspaces = await readWorkspaces(
       createSource({

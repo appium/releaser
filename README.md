@@ -7,20 +7,21 @@ Versions and releases the packages of Appium monorepos from [conventional commit
 ## Usage
 
 ```bash
-npx appium-releaser plan             # what a release of HEAD would publish
-npx appium-releaser plan --markdown  # pull request summary
-npx appium-releaser plan --json
+npx @appium/releaser plan             # what a release of HEAD would publish
+npx @appium/releaser plan --markdown  # pull request summary
+npx @appium/releaser plan --json
 ```
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
-Run `npx appium-releaser --help` for all options. The clone needs the full history and tags.
+Run `npx @appium/releaser --help` for all options. The clone needs the full history and tags.
 
 A package is released if its files changed since its own last `name@version` tag, or if a local dependency of it is
 released. A `peerDependencies` entry counts only with the `workspace:` protocol. The bump level comes from the
 commits touching the package.
 
 Planning fails if the tag of a current version exists but is not in the history, as after a rebase. Otherwise
-packages would be released again.
+packages would be released again. It also fails if a planned version is already tagged, e.g.
+in a checkout that is behind.
 
 ## Configuration
 

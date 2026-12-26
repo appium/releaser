@@ -1,4 +1,5 @@
 // The library setup of @appium/semantic-release-config, which still pins semantic-release 25.
+// Unlike it, commits are analyzed with `conventionalcommits`, which understands `feat!:`.
 const TYPES = [
   {type: 'feat', section: 'Features'},
   {type: 'fix', section: 'Bug Fixes'},
@@ -15,7 +16,16 @@ const TYPES = [
 
 export default {
   plugins: [
-    ['@semantic-release/commit-analyzer', {preset: 'angular', releaseRules: [{type: 'chore', release: 'patch'}]}],
+    [
+      '@semantic-release/commit-analyzer',
+      {
+        preset: 'conventionalcommits',
+        releaseRules: [
+          {breaking: true, release: 'major'},
+          {type: 'chore', release: 'patch'},
+        ],
+      },
+    ],
     ['@semantic-release/release-notes-generator', {preset: 'conventionalcommits', presetConfig: {types: TYPES}}],
     ['@semantic-release/changelog', {changelogFile: 'CHANGELOG.md'}],
     '@semantic-release/npm',

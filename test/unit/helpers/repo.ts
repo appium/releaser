@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process';
-import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {promisify} from 'node:util';
@@ -60,6 +60,24 @@ export class TestRepo {
   async tag(...tags: string[]): Promise<void> {
     for (const tag of tags) {
       await this.runGit('tag', '-a', tag, '-m', tag);
+    }
+  }
+
+  /** Signs commits with a throwaway key and makes `git log` show signatures. */
+  async enableSignatures(): Promise<void> {
+    const key = path.join(this.root, '.git', 'signing-key');
+    await execFileAsync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', key]);
+    const signers = `${key}.signers`;
+    await writeFile(signers, `test@example.com ${await readFile(`${key}.pub`, 'utf8')}`);
+    const settings = {
+      'gpg.format': 'ssh',
+      'gpg.ssh.allowedSignersFile': signers,
+      'user.signingkey': `${key}.pub`,
+      'commit.gpgsign': 'true',
+      'log.showSignature': 'true',
+    };
+    for (const [name, value] of Object.entries(settings)) {
+      await this.runGit('config', name, value);
     }
   }
 

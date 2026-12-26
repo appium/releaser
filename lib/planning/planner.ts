@@ -6,6 +6,9 @@ import type {Plan, PlannedRelease, PlanInput} from './types.js';
 /** What a release would publish. */
 export async function createPlan(input: PlanInput): Promise<Plan> {
   const {workspaces, tags, history, rules, preid, graduate} = input;
+  if (preid === '') {
+    throw new Error('The prerelease id must not be empty');
+  }
   if (preid && graduate) {
     throw new Error('A prerelease id cannot be combined with graduation');
   }
@@ -48,6 +51,9 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
         };
       }),
   );
+  if (!input.allowExistingTags) {
+    assertPlannedTagsFree(releases, input.allTags);
+  }
 
   const skipped = packages
     .filter(({workspace, change}) => change === 'skipped' && !released.has(workspace.name))
@@ -69,6 +75,17 @@ function assertReleaseTagsReachable({workspaces, tags, allTags}: PlanInput): voi
     throw new Error(
       `Release tags of current versions are not in the history being released: ${unreachable.join(', ')}. ` +
         'Was the branch rebased? Move the tags to the rewritten release commits.',
+    );
+  }
+}
+
+/** A version tagged elsewhere would only fail once the release tries to tag or publish it. */
+function assertPlannedTagsFree(releases: PlannedRelease[], allTags: string[]): void {
+  const existing = new Set(allTags);
+  const taken = releases.map(({tag}) => tag).filter((tag) => existing.has(tag));
+  if (taken.length) {
+    throw new Error(
+      `Tags of the planned versions already exist: ${taken.join(', ')}. Is the checkout behind, or were they released from another branch?`,
     );
   }
 }

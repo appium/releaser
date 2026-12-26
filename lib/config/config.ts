@@ -1,10 +1,12 @@
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 
-import type {CommitType} from '../conventions/index.js';
+import type {CommitType} from '../versions/index.js';
 
+/** The config file looked up in the repository root. */
 export const CONFIG_FILE = 'releaser.config.json';
 
+/** How a repository is released. */
 export interface ReleaserConfig {
   /** Globs of files that do not make a package "changed"; a glob without `/` matches by basename. */
   ignoreChanges: string[];
@@ -32,6 +34,7 @@ export async function loadConfig(root: string, file?: string): Promise<ReleaserC
   }
 }
 
+/** Validates parsed JSON and applies defaults; throws on unknown keys. */
 export function parseConfig(raw: unknown): ReleaserConfig {
   if (!isObject(raw)) {
     throw new Error('the config must be an object');

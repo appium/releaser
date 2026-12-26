@@ -37,8 +37,11 @@ export interface PlanInput {
   preid?: string;
   /** Release packages that are on a prerelease as stable. */
   graduate?: boolean;
+  /** Plan versions that are already tagged, to replay past releases. */
+  allowExistingTags?: boolean;
 }
 
+/** A package to release. */
 export interface PlannedRelease {
   name: string;
   dir: string;
@@ -56,11 +59,13 @@ export interface PlannedRelease {
   commits: string[];
 }
 
+/** A changed package that is held back. */
 export interface SkippedPackage {
   name: string;
   reason: string;
 }
 
+/** What a release would publish and what it holds back. */
 export interface Plan {
   releases: PlannedRelease[];
   skipped: SkippedPackage[];

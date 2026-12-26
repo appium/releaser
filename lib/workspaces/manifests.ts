@@ -1,6 +1,8 @@
 import path from 'node:path';
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
+// npm's naming rules, legacy capitals included; names end up in tags, git arguments and markdown.
+const PACKAGE_NAME = /^(?:@[a-z\d~-][a-z\d._~-]*\/)?[a-z\d~][a-z\d._~-]*$/i;
 
 /** The repository files as of one point in time. */
 export interface FileSource {
@@ -63,6 +65,9 @@ async function readWorkspace(source: FileSource, dir: string): Promise<Workspace
       return undefined;
     }
     throw new Error(`${dir}/package.json needs a "name" and a "version", or "private": true`);
+  }
+  if (!PACKAGE_NAME.test(name)) {
+    throw new Error(`${dir}/package.json has an invalid "name": ${JSON.stringify(name)}`);
   }
   const dependencies = new Map<string, string>();
   for (const field of DEPENDENCY_FIELDS) {

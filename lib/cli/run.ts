@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {parseArgs} from 'node:util';
 
 import {openProject, planRelease} from '../commands/index.js';
@@ -50,7 +51,9 @@ async function execute(args: string[]): Promise<string> {
   if (values.json && values.markdown) {
     throw new Error('--json and --markdown are mutually exclusive');
   }
-  const project = await openProject(values.cwd ?? process.cwd(), values.config);
+  const cwd = values.cwd ?? process.cwd();
+  // A relative `--config` means relative to the caller, not to the repo root.
+  const project = await openProject(cwd, values.config && path.resolve(cwd, values.config));
   const plan = await planRelease({...project, preid: values.preid, graduate: values.graduate});
   if (values.json) {
     return JSON.stringify(plan, null, 2);

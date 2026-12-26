@@ -15,7 +15,7 @@ changing what gets released or to what version.
 
 | Kind | Components | Rule |
 |---|---|---|
-| Adapters | `git`, `conventions` | The only code that does I/O or wraps third-party release libraries |
+| Adapters | `git`, `conventions`, `config` | The only code that does I/O or wraps third-party release libraries |
 | Domains | `versions`, `workspaces`, `planning`, `report` | Pure; declare what they need as ports (`FileSource`, `ReleaseHistory`) |
 | Orchestration | `commands` | The only place that connects adapters to domains |
 | Entry points | `cli`, `api` | Parse input and print; no release logic |

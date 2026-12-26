@@ -2,11 +2,16 @@ import semver from 'semver';
 
 export type BumpLevel = 'major' | 'minor' | 'patch';
 
-/**
- * The version following `current`.
- *
- * @param preid - Makes it a prerelease; leave unset for stable and graduating releases.
- */
+/** A commit type, as `conventional-changelog-conventionalcommits` takes it. */
+export interface CommitType {
+  type: string;
+  scope?: string;
+  section?: string;
+  /** `bump` (default) counts for the version, `changelog` is only listed, `hidden` is neither. */
+  effect?: 'bump' | 'changelog' | 'hidden';
+}
+
+/** The version following `current`; `preid` makes it a prerelease, so leave it unset to graduate. */
 export function incrementVersion(current: string, level: BumpLevel, preid?: string): string {
   const isZeroMajor = semver.major(current) === 0;
   const next = preid

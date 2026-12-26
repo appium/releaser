@@ -38,6 +38,16 @@ describe('conventions', function () {
     assert.equal((await recommendBump({...buildRange(), from: 'a@2.0.0', to: 'a@2.0.0'})).level, 'patch');
   });
 
+  it('should read signed commits when git is set to show signatures', async function (t) {
+    const signed = await TestRepo.create();
+    t.after(() => signed.remove());
+    await signed.enableSignatures();
+    await signed.change('a', 'feat!: drop the old API');
+    const {level, commits} = await recommendBump({root: signed.root, dir: 'packages/a', to: 'HEAD'});
+    assert.equal(level, 'major');
+    assert.deepEqual(commits, ['feat!: drop the old API']);
+  });
+
   it('should not count types that are configured as hidden', async function () {
     const types = [{type: 'feat', effect: 'hidden' as const}];
     assert.equal((await recommendBump({...buildRange(), from: 'a@2.0.0'}, types)).level, 'patch');

@@ -1,6 +1,7 @@
 import {loadConfig, type ReleaserConfig} from '../config/index.js';
 import {GitRepository} from '../git/index.js';
 
+/** A repository to release. */
 export interface Project {
   root: string;
   config: ReleaserConfig;

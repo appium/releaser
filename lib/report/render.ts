@@ -2,6 +2,7 @@ import type {Plan, PlannedRelease} from '../planning/index.js';
 
 const NOTHING = 'No packages would be released: no releasable changes since the last release.';
 
+/** A plan as console text. */
 export function renderText({releases, skipped}: Plan): string {
   const lines = releases.map(
     (release) =>
@@ -27,7 +28,7 @@ export function renderMarkdown({releases, skipped}: Plan): string {
     if (commits.length) {
       lines.push('', '<details><summary>Commits</summary>', '', '```');
       for (const release of commits) {
-        lines.push(`${release.name}:`, ...release.commits.map((subject) => `- ${subject}`));
+        lines.push(`${release.name}:`, ...release.commits.map((subject) => `- ${stripControls(subject)}`));
       }
       lines.push('```', '', '</details>');
     }
@@ -38,6 +39,11 @@ export function renderMarkdown({releases, skipped}: Plan): string {
     lines.push('', `Skipped \`${name}\`: ${reason}.`);
   }
   return lines.join('\n');
+}
+
+/** A lone carriage return ends a line in markdown, which would break out of the code fence. */
+function stripControls(text: string): string {
+  return text.replace(/\p{Cc}/gu, ' ');
 }
 
 function describePrivacy(release: PlannedRelease): string {

@@ -80,6 +80,17 @@ describe('planning', function () {
     assert.deepEqual(plan, {releases: [], skipped: []});
   });
 
+  it('should reject a planned version that is already tagged', async function () {
+    const input = {workspaces, tags, allTags: [...tags, 'a@1.1.0']};
+    await assert.rejects(planVersions(input, {a: ['feat: x']}), /already exist: a@1\.1\.0\./);
+    const {releases} = await planVersions({...input, allowExistingTags: true}, {a: ['feat: x']});
+    assert.deepEqual(releases, ['a@1.1.0', 'b@1.0.1']);
+  });
+
+  it('should reject an empty prerelease id', async function () {
+    await assert.rejects(planVersions({workspaces, tags, preid: ''}, {}), /must not be empty/);
+  });
+
   it('should reject graduation with a prerelease id', async function () {
     await assert.rejects(planVersions({workspaces, tags, preid: 'beta', graduate: true}, {}), /cannot be combined/);
   });

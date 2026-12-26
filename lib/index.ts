@@ -4,4 +4,4 @@ export {CONFIG_FILE, loadConfig, parseConfig} from './config/index.js';
 export type {ReleaserConfig} from './config/index.js';
 export type {Plan, PlannedRelease, SkippedPackage} from './planning/index.js';
 export {renderMarkdown, renderText} from './report/index.js';
-export {getPrereleaseId, parseReleaseMessage} from './versions/index.js';
+export type {BumpLevel, CommitType} from './versions/index.js';

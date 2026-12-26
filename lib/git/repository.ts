@@ -35,12 +35,12 @@ export class GitRepository {
   }
 
   listTags(): Promise<string[]> {
-    return this.listLines('tag', '--list');
+    return this.listLines('tag', '--list', '--no-column');
   }
 
   /** Tags reachable from `ref`. */
   listMergedTags(ref: string): Promise<string[]> {
-    return this.listLines('tag', '--merged', ref);
+    return this.listLines('tag', '--no-column', '--merged', ref);
   }
 
   /** Files differing between `from` (an empty tree if unset) and `to`. */

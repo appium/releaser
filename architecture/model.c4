@@ -15,7 +15,7 @@ model {
       metadata { paths 'lib/commands/**' }
     }
     config = component 'config' {
-      description 'releaser.config.json: loading and strict validation'
+      description 'Adapter: reads releaser.config.json and validates it strictly'
       metadata { paths 'lib/config/**' }
     }
     planning = component 'planning' {
@@ -27,7 +27,7 @@ model {
       metadata { paths 'lib/report/**' }
     }
     versions = component 'versions' {
-      description 'Pure: version increments, and the tag and release commit formats that stay compatible with lerna'
+      description 'Pure: version increments, commit type shapes, and the tag and release commit formats that stay compatible with lerna'
       metadata { paths 'lib/versions/**' }
     }
     workspaces = component 'workspaces' {
@@ -56,7 +56,7 @@ model {
   releaser.commands -> releaser.git
   releaser.commands -> releaser.planning
   releaser.commands -> releaser.workspaces
-  releaser.config -> releaser.conventions
+  releaser.config -> releaser.versions
   releaser.conventions -> releaser.versions
   releaser.planning -> releaser.versions
   releaser.planning -> releaser.workspaces

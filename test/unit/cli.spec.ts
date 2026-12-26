@@ -2,12 +2,23 @@ import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 
 import {runCli} from '../../lib/cli/index.js';
+import {TestRepo} from './helpers/repo.js';
 
 describe('cli', function () {
   it('should fail on an unknown command', async function (t) {
     const error = t.mock.method(console, 'error', () => {});
     assert.equal(await runCli(['release-everything']), 1);
     assert.match(String(error.mock.calls[0].arguments[0]), /Usage/);
+  });
+
+  it('should resolve a relative config against --cwd', async function (t) {
+    const repo = await TestRepo.create();
+    t.after(() => repo.remove());
+    await repo.addPackage('a', {});
+    await repo.writeJson('packages/a/my.json', {});
+    await repo.commit('chore: init');
+    t.mock.method(console, 'log', () => {});
+    assert.equal(await runCli(['plan', '--cwd', `${repo.root}/packages/a`, '--config', 'my.json']), 0);
   });
 
   it('should print the usage', async function (t) {
