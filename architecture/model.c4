@@ -22,6 +22,10 @@ model {
       description 'Pure: decides which packages get released and to what version, reading the history through the ReleaseHistory port that it declares'
       metadata { paths 'lib/planning/**' }
     }
+    apply = component 'apply' {
+      description 'Pure: writes versions, ranges and changelogs of a release and orders its scripts, through the ReleaseFiles and ReleaseScripts ports that it declares'
+      metadata { paths 'lib/apply/**' }
+    }
     report = component 'report' {
       description 'Pure: renders a plan as console text or markdown'
       metadata { paths 'lib/report/**' }
@@ -42,6 +46,18 @@ model {
       description 'Adapter: the only code that uses the conventional-commits libraries'
       metadata { paths 'lib/conventions/**' }
     }
+    npm = component 'npm' {
+      description 'Adapter: the only code that runs npm and package scripts'
+      metadata { paths 'lib/npm/**' }
+    }
+    files = component 'files' {
+      description 'Adapter: reads and writes the working tree'
+      metadata { paths 'lib/files/**' }
+    }
+    exec = component 'exec' {
+      description 'Adapter plumbing: runs subprocesses'
+      metadata { paths 'lib/exec/**' }
+    }
   }
 
   releaser.api -> releaser.commands
@@ -51,13 +67,20 @@ model {
   releaser.api -> releaser.versions
   releaser.cli -> releaser.commands
   releaser.cli -> releaser.report
+  releaser.apply -> releaser.planning
+  releaser.commands -> releaser.apply
   releaser.commands -> releaser.config
   releaser.commands -> releaser.conventions
+  releaser.commands -> releaser.files
   releaser.commands -> releaser.git
+  releaser.commands -> releaser.npm
   releaser.commands -> releaser.planning
+  releaser.commands -> releaser.versions
   releaser.commands -> releaser.workspaces
   releaser.config -> releaser.versions
   releaser.conventions -> releaser.versions
+  releaser.git -> releaser.exec
+  releaser.npm -> releaser.exec
   releaser.planning -> releaser.versions
   releaser.planning -> releaser.workspaces
   releaser.report -> releaser.planning

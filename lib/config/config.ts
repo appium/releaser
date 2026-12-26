@@ -12,6 +12,8 @@ export interface ReleaserConfig {
   ignoreChanges: string[];
   /** A package whose commits all start with one of these is not released on its own. */
   skipIfOnlyCommits: string[];
+  /** Globs of branches that may be released from; any if empty. */
+  allowBranches: string[];
   changelogTypes?: CommitType[];
 }
 
@@ -39,13 +41,21 @@ export function parseConfig(raw: unknown): ReleaserConfig {
   if (!isObject(raw)) {
     throw new Error('the config must be an object');
   }
-  const {$schema: _schema, ignoreChanges = [], skipIfOnlyCommits = [], changelogTypes, ...rest} = raw;
+  const {
+    $schema: _schema,
+    ignoreChanges = [],
+    skipIfOnlyCommits = [],
+    allowBranches = [],
+    changelogTypes,
+    ...rest
+  } = raw;
   const unknown = Object.keys(rest);
   if (unknown.length) {
     throw new Error(`unknown keys: ${unknown.join(', ')}`);
   }
   assertStrings('ignoreChanges', ignoreChanges);
   assertStrings('skipIfOnlyCommits', skipIfOnlyCommits);
+  assertStrings('allowBranches', allowBranches);
   // Git pathspecs have no negation, braces or extglobs.
   const unsupported = ignoreChanges.find((glob) => glob.startsWith('!') || /\{|[?*+@!]\(/.test(glob));
   if (unsupported) {
@@ -54,7 +64,7 @@ export function parseConfig(raw: unknown): ReleaserConfig {
   if (changelogTypes !== undefined) {
     assertCommitTypes(changelogTypes);
   }
-  return {ignoreChanges, skipIfOnlyCommits, changelogTypes};
+  return {ignoreChanges, skipIfOnlyCommits, allowBranches, changelogTypes};
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

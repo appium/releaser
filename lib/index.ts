@@ -1,5 +1,5 @@
-export {openProject, planRelease} from './commands/index.js';
-export type {PlanReleaseOptions, Project} from './commands/index.js';
+export {openProject, planRelease, versionRelease} from './commands/index.js';
+export type {PlanReleaseOptions, Project, VersionReleaseOptions, VersionResult} from './commands/index.js';
 export {CONFIG_FILE, loadConfig, parseConfig} from './config/index.js';
 export type {ReleaserConfig} from './config/index.js';
 export type {Plan, PlannedRelease, SkippedPackage} from './planning/index.js';

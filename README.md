@@ -2,7 +2,7 @@
 
 Versions and releases the packages of Appium monorepos from [conventional commits](https://conventionalcommits.org).
 
-> Work in progress: only `plan` exists. It writes nothing.
+> Work in progress: `plan` and `version` exist. Publishing to npm and GitHub releases are not implemented yet.
 
 ## Usage
 
@@ -10,6 +10,8 @@ Versions and releases the packages of Appium monorepos from [conventional commit
 npx @appium/releaser plan             # what a release of HEAD would publish
 npx @appium/releaser plan --markdown  # pull request summary
 npx @appium/releaser plan --json
+npx @appium/releaser version --dry-run  # write the release files, commit nothing
+npx @appium/releaser version            # release: commit, tag and push
 ```
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
@@ -23,12 +25,26 @@ Planning fails if the tag of a current version exists but is not in the history,
 packages would be released again. It also fails if a planned version is already tagged, e.g.
 in a checkout that is behind, or not higher than the current one, as with a `--preid` sorting below it.
 
+## Versioning
+
+`version` writes the new versions, `^` ranges of the released local dependencies, `CHANGELOG.md` files and
+`package-lock.json`, commits them as `chore: publish`, adds annotated `name@version` tags and pushes all of it
+to `origin` atomically.
+
+- The working tree must have no changes to tracked files.
+- If `origin` has moved, nothing is released and the exit code is 0; the run for the new head takes over.
+- A failure undoes the commit, the tags and the changes to tracked files, so the command can be run again.
+- `preversion`, `version` and `postversion` scripts of the root and of released packages run as with `lerna`.
+  Each runs alone, without the `pre`/`post` chaining of `npm run`. Files they `git add` are committed.
+- `--dry-run` works on any commit and leaves the written files for inspection.
+
 ## Configuration
 
 `releaser.config.json` in the repository root; every key is optional.
 
 ```json
 {
+  "allowBranches": ["main"],
   "ignoreChanges": ["**/test/**", "**/*.md"],
   "skipIfOnlyCommits": ["chore(deps-dev)"],
   "changelogTypes": [
@@ -40,6 +56,7 @@ in a checkout that is behind, or not higher than the current one, as with a `--p
 
 | Key | Meaning |
 |---|---|
+| `allowBranches` | Globs of branches `version` may release from; any branch if unset |
 | `ignoreChanges` | Globs of files that do not make a package "changed". A glob without `/` matches by basename |
 | `skipIfOnlyCommits` | A package whose commits all start with one of these is not released on its own |
 | `changelogTypes` | `types` of [`conventional-changelog-conventionalcommits`](https://www.npmjs.com/package/conventional-changelog-conventionalcommits) |

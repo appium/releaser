@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {after, before, describe, it} from 'node:test';
 
-import {recommendBump} from '../../lib/conventions/index.js';
+import {recommendBump, renderChangelogEntry} from '../../lib/conventions/index.js';
 import {TestRepo} from './helpers/repo.js';
 
 describe('conventions', function () {
@@ -51,5 +51,25 @@ describe('conventions', function () {
   it('should not count types that are configured as hidden', async function () {
     const types = [{type: 'feat', effect: 'hidden' as const}];
     assert.equal((await recommendBump({...buildRange(), from: 'a@2.0.0'}, types)).level, 'patch');
+  });
+
+  it('should render the commits of a package since its previous release', async function () {
+    const request = {root: repo.root, dir: 'packages/a', name: 'a', tag: 'a@2.1.0', previousTag: 'a@2.0.0'};
+    const entry = await renderChangelogEntry(request);
+    assert.match(entry, /a@2\.0\.0\.\.\.a@2\.1\.0/);
+    assert.match(entry, /\* add something/);
+    assert.doesNotMatch(entry, /drop the old API|elsewhere/);
+  });
+
+  it('should link issue numbers only', async function (t) {
+    const other = await TestRepo.create();
+    t.after(() => other.remove());
+    const repository = 'https://github.com/appium/x.git';
+    await other.addPackage('a', {repository});
+    await other.commit('chore: init');
+    await other.change('a', 'feat: add thing (#12)\n\nBREAKING CHANGE: Driver#isProxy() is gone');
+    const entry = await renderChangelogEntry({root: other.root, dir: 'packages/a', name: 'a', tag: 'a@2.0.0'});
+    assert.match(entry, /\[#12\]\(https:\/\/github\.com\/appium\/x\/issues\/12\)/);
+    assert.match(entry, /Driver#isProxy\(\) is gone/);
   });
 });

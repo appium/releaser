@@ -6,7 +6,8 @@
 
 `npm run build`, `npm run lint`, `npm run format`, `npm run arch:check`, `npm test`. Run all of them before
 finishing. `npm run replay -- <repo>` compares plans with the release history of a monorepo checkout; run it after
-changing what gets released or to what version.
+changing what gets released or to what version. With `--apply` it also compares the files `version` writes, using
+the `node_modules` of that checkout for its scripts.
 
 ## Architecture
 
@@ -15,8 +16,8 @@ changing what gets released or to what version.
 
 | Kind | Components | Rule |
 |---|---|---|
-| Adapters | `git`, `conventions`, `config` | The only code that does I/O or wraps third-party release libraries |
-| Domains | `versions`, `workspaces`, `planning`, `report` | Pure; declare what they need as ports (`FileSource`, `ReleaseHistory`) |
+| Adapters | `git`, `npm`, `files`, `conventions`, `config`, `exec` | The only code that does I/O or wraps third-party release libraries |
+| Domains | `versions`, `workspaces`, `planning`, `apply`, `report` | Pure; declare what they need as ports, e.g. `ReleaseHistory` or `ReleaseFiles` |
 | Orchestration | `commands` | The only place that connects adapters to domains |
 | Entry points | `cli`, `api` | Parse input and print; no release logic |
 

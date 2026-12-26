@@ -5,19 +5,20 @@ import path from 'node:path';
 import {promisify} from 'node:util';
 
 const execFileAsync = promisify(execFile);
-// Keeps the developer's git settings, such as commit signing, out of the fixtures.
-const ENV = {
-  ...process.env,
+// Keeps the developer's git settings, such as commit signing, out of the fixtures and the code under test.
+Object.assign(process.env, {
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'test',
   GIT_AUTHOR_EMAIL: 'test@example.com',
   GIT_COMMITTER_NAME: 'test',
   GIT_COMMITTER_EMAIL: 'test@example.com',
-};
+});
 
 /** A throwaway monorepo with `packages/*` workspaces. */
 export class TestRepo {
+  private remote?: string;
+
   private constructor(readonly root: string) {}
 
   static async create(): Promise<TestRepo> {
@@ -28,7 +29,7 @@ export class TestRepo {
   }
 
   async runGit(...args: string[]): Promise<string> {
-    const {stdout} = await execFileAsync('git', args, {cwd: this.root, env: ENV});
+    const {stdout} = await execFileAsync('git', args, {cwd: this.root});
     return stdout;
   }
 
@@ -81,7 +82,21 @@ export class TestRepo {
     }
   }
 
-  remove(): Promise<void> {
-    return rm(this.root, {recursive: true, force: true});
+  read(file: string): Promise<string> {
+    return readFile(path.join(this.root, file), 'utf8');
+  }
+
+  /** Adds a bare `origin` holding the current branch and tags, and returns its directory. */
+  async addRemote(): Promise<string> {
+    this.remote = await mkdtemp(path.join(tmpdir(), 'releaser-remote-'));
+    await this.runGit('init', '--bare', '--initial-branch=main', this.remote);
+    await this.runGit('remote', 'add', 'origin', this.remote);
+    await this.runGit('push', '--quiet', '--follow-tags', 'origin', 'HEAD');
+    return this.remote;
+  }
+
+  async remove(): Promise<void> {
+    const dirs = [this.root, this.remote].filter((dir) => dir !== undefined);
+    await Promise.all(dirs.map((dir) => rm(dir, {recursive: true, force: true})));
   }
 }

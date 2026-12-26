@@ -5,7 +5,8 @@ import {parseConfig} from '../../lib/config/index.js';
 
 describe('config', function () {
   it('should default to no rules', function () {
-    assert.deepEqual(parseConfig({}), {ignoreChanges: [], skipIfOnlyCommits: [], changelogTypes: undefined});
+    const rules = {ignoreChanges: [], skipIfOnlyCommits: [], allowBranches: []};
+    assert.deepEqual(parseConfig({}), {...rules, changelogTypes: undefined});
   });
 
   it('should reject unknown keys', function () {

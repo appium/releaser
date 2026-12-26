@@ -1,20 +1,29 @@
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 
-import {openProject, planRelease} from '../commands/index.js';
+import {openProject, planRelease, versionRelease, type VersionResult} from '../commands/index.js';
 import {renderMarkdown, renderText} from '../report/index.js';
 
-const USAGE = `Usage: appium-releaser plan [options]
+const USAGE = `Usage: appium-releaser <command> [options]
 
-Shows what a release of HEAD would publish. Writes nothing.
+  plan               show what a release of HEAD would publish; writes nothing
+  version            write versions and changelogs, commit, tag and push
 
-  --json             machine-readable output
-  --markdown         pull request summary
   --preid <id>       release changed packages as prereleases
   --graduate         release prerelease packages as stable
+  --json             machine-readable output
+  --markdown         plan: pull request summary
+  --dry-run          version: write the files without committing
   --config <file>    defaults to releaser.config.json in the repo root
   --cwd <dir>        repository to work on
   -h, --help         show this help`;
+
+const OUTCOME_NOTES: Record<VersionResult['outcome'], string> = {
+  released: 'Committed, tagged and pushed.',
+  'dry-run': 'Dry run: the files are written, nothing is committed or pushed.',
+  nothing: '',
+  superseded: 'Nothing released: the remote branch has moved. The run for its new head releases these changes.',
+};
 
 /** Runs the CLI and returns its exit code. */
 export async function runCli(args: string[]): Promise<number> {
@@ -35,6 +44,7 @@ async function execute(args: string[]): Promise<string> {
     options: {
       json: {type: 'boolean'},
       markdown: {type: 'boolean'},
+      'dry-run': {type: 'boolean'},
       preid: {type: 'string'},
       graduate: {type: 'boolean'},
       config: {type: 'string'},
@@ -45,8 +55,14 @@ async function execute(args: string[]): Promise<string> {
   if (values.help) {
     return USAGE;
   }
-  if (positionals.length !== 1 || positionals[0] !== 'plan') {
+  const [command] = positionals;
+  if (positionals.length !== 1 || (command !== 'plan' && command !== 'version')) {
     throw new Error(USAGE);
+  }
+  // Ignoring a misplaced `--dry-run` or `--markdown` would surprise.
+  const foreign = command === 'plan' ? 'dry-run' : 'markdown';
+  if (values[foreign]) {
+    throw new Error(`--${foreign} does not apply to ${command}`);
   }
   if (values.json && values.markdown) {
     throw new Error('--json and --markdown are mutually exclusive');
@@ -54,9 +70,26 @@ async function execute(args: string[]): Promise<string> {
   const cwd = values.cwd ?? process.cwd();
   // A relative `--config` means relative to the caller, not to the repo root.
   const project = await openProject(cwd, values.config && path.resolve(cwd, values.config));
-  const plan = await planRelease({...project, preid: values.preid, graduate: values.graduate});
+  const options = {...project, preid: values.preid, graduate: values.graduate};
+  if (command === 'version') {
+    const result = await versionRelease({...options, dryRun: values['dry-run']});
+    return values.json ? formatJson(result) : describeResult(result);
+  }
+  const plan = await planRelease(options);
   if (values.json) {
-    return JSON.stringify(plan, null, 2);
+    return formatJson(plan);
   }
   return values.markdown ? renderMarkdown(plan) : renderText(plan);
+}
+
+function describeResult({outcome, ...plan}: VersionResult): string {
+  const note = OUTCOME_NOTES[outcome];
+  if (outcome === 'superseded') {
+    return note;
+  }
+  return note ? `${renderText(plan)}\n${note}` : renderText(plan);
+}
+
+function formatJson(value: unknown): string {
+  return JSON.stringify(value, null, 2);
 }

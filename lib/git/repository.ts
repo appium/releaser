@@ -1,8 +1,5 @@
-import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
+import {captureOutput} from '../exec/index.js';
 
-const execFileAsync = promisify(execFile);
-const MAX_OUTPUT = 64 * 1024 * 1024;
 // User settings that would change the output being parsed.
 const SETTINGS = ['-c', 'core.quotePath=false', '-c', 'log.showSignature=false'];
 // Lists a merge only if it differs from the automatic one, e.g. by resolving a conflict.
@@ -55,9 +52,63 @@ export class GitRepository {
     return this.listLines('log', ...SKIP_CLEAN_MERGES, '--format=%s', `${from}..${to}`, '--', ...buildPathspecs(paths));
   }
 
-  private async run(...args: string[]): Promise<string> {
-    const {stdout} = await execFileAsync('git', [...SETTINGS, ...args], {cwd: this.root, maxBuffer: MAX_OUTPUT});
-    return stdout;
+  async getHead(): Promise<string> {
+    return (await this.run('rev-parse', 'HEAD')).trim();
+  }
+
+  /** Unset if HEAD is detached. */
+  async getBranch(): Promise<string | undefined> {
+    return (await this.run('branch', '--show-current')).trim() || undefined;
+  }
+
+  /** Tracked files with changes, staged or not. */
+  listUncommitted(): Promise<string[]> {
+    return this.listLines('status', '--porcelain', '--untracked-files=no');
+  }
+
+  async isTracked(file: string): Promise<boolean> {
+    return (await this.listLines('ls-files', '--', file)).length > 0;
+  }
+
+  /** Fetches the remote branch and tells whether it has commits that HEAD lacks. */
+  async isBehind(remote: string, branch: string): Promise<boolean> {
+    await this.run('fetch', '--quiet', remote, `refs/heads/${branch}`);
+    return Number(await this.run('rev-list', '--count', 'HEAD..FETCH_HEAD')) > 0;
+  }
+
+  async stage(files: string[]): Promise<void> {
+    await this.run('add', '--', ...files);
+  }
+
+  async commit(message: string): Promise<void> {
+    await this.run('commit', '--message', message);
+  }
+
+  /** Creates an annotated tag of HEAD, with its name as the message. */
+  async createTag(tag: string): Promise<void> {
+    await this.run('tag', '--annotate', '--message', tag, tag);
+  }
+
+  async deleteTags(tags: string[]): Promise<void> {
+    if (tags.length) {
+      await this.run('tag', '--delete', ...tags);
+    }
+  }
+
+  /** Pushes HEAD to `branch` together with `tags`: either all of them arrive or none does. */
+  async push(remote: string, branch: string, tags: string[]): Promise<void> {
+    const refs = [`HEAD:refs/heads/${branch}`, ...tags.map((tag) => `refs/tags/${tag}`)];
+    await this.run('push', '--atomic', '--no-verify', remote, ...refs);
+  }
+
+  /** Moves the branch back to `commit` and reverts tracked files to it; untracked files stay. */
+  async restore(commit: string): Promise<void> {
+    await this.run('reset', '--quiet', commit);
+    await this.run('checkout', '--quiet', '--', '.');
+  }
+
+  private run(...args: string[]): Promise<string> {
+    return captureOutput('git', [...SETTINGS, ...args], this.root);
   }
 
   private async listLines(...args: string[]): Promise<string[]> {

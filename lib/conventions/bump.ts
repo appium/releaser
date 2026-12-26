@@ -1,8 +1,8 @@
-import {ConventionalGitClient} from '@conventional-changelog/git-client';
 import createPreset from 'conventional-changelog-conventionalcommits';
 import {Bumper} from 'conventional-recommended-bump';
 
 import type {BumpLevel, CommitType} from '../versions/index.js';
+import {UnsignedLogGitClient} from './git-client.js';
 
 export interface CommitRange {
   root: string;
@@ -36,11 +36,4 @@ export async function recommendBump({root, dir, from, to}: CommitRange, types?: 
     level: 'releaseType' in result && result.releaseType ? (result.releaseType as BumpLevel) : 'patch',
     commits: result.commits.map((commit) => commit.header ?? '').filter(Boolean),
   };
-}
-
-/** Signature output, as with `log.showSignature`, would be parsed as the commit header. */
-class UnsignedLogGitClient extends ConventionalGitClient {
-  override execStream(...args: Parameters<ConventionalGitClient['execStream']>) {
-    return super.execStream('-c', 'log.showSignature=false', ...args);
-  }
 }
