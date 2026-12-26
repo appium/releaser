@@ -62,15 +62,11 @@
   "devDependencies": {
     "@appium/archward": "^1.2.0",
     "@appium/oxc-config": "^2.0.2",
-    "@appium/semantic-release-config": "^2.0.0",
     "@appium/tsconfig": "^2.0.0",
-    "@types/node": "^26.6.12",
-    "@types/semver": "^7.8.0"
-  },
-  "overrides": {
     "@semantic-release/changelog": "^8.0.0",
     "@semantic-release/git": "^12.0.0",
-    "conventional-changelog-conventionalcommits": "$conventional-changelog-conventionalcommits",
+    "@types/node": "^26.6.12",
+    "@types/semver": "^7.8.0",
     "semantic-release": "^26.0.3"
   },
   "engines": {
