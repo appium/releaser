@@ -41,8 +41,8 @@ describe('workspaces', function () {
     }
   });
 
-  it('should require a name and a version of a root package without workspaces', async function () {
-    for (const root of [{private: true}, {name: 'solo'}, {version: '1.0.0'}]) {
+  it('should require a public root package without workspaces', async function () {
+    for (const root of [{name: 'solo'}, {version: '1.0.0'}, {name: 'solo', version: '1.0.0', private: true}]) {
       await assert.rejects(readWorkspaces(createSource({'package.json': root})), /declares no "workspaces"/);
     }
   });

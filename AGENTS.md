@@ -11,12 +11,14 @@ the `node_modules` of that checkout for its scripts.
 
 ## Releases
 
-A merge to `main` releases the package with its own code (`.github/workflows/publish.js.yml`). PRs are squash-merged,
-so the PR title is the commit that picks the version. Any change outside `.github/` and `test/` releases at least a
-patch, except `build(deps-dev)` commits.
+A merge to `main` releases the package with its own code (`.github/workflows/publish.js.yml`). The commit subjects
+that land on `main` pick the version. When squash-merging a PR of one commit, GitHub proposes the commit's subject
+instead of the PR title, so check it. Any change outside `.github/` and `test/` releases at least a patch, except
+`build(deps-dev)` commits.
 
-If a bug blocks the release of its own fix, release with an earlier version, from outside the checkout:
-`npx @appium/releaser@<version> release --cwd <checkout>`.
+If a bug blocks the release of its own fix, let that PR also change the `Release` step to run an earlier version,
+1.4.0 or later: `cd "$RUNNER_TEMP" && npx --yes @appium/releaser@<version> release --cwd "$GITHUB_WORKSPACE"`.
+Unlike a release from your machine, this keeps provenance and needs no one-time password. Change it back afterwards.
 
 ## Documentation
 

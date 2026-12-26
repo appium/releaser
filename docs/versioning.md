@@ -6,8 +6,9 @@ A package is released if its files changed since its own last `name@version` tag
 released. A `peerDependencies` entry counts only with the `workspace:` protocol. The bump level comes from the
 commits touching the package.
 
-Without `workspaces` in `package.json`, the root package is the only one. It is tagged `name@version` like any other,
-so a repository that used other tags needs one such tag on the commit of its latest release before the first run.
+Without `workspaces` in `package.json`, the root package is the only one; it must not be private. It is tagged
+`name@version` like any other, so a repository that used other tags needs one such tag on the commit of its latest
+release before the first run.
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
 

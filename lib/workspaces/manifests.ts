@@ -28,14 +28,17 @@ type Manifest = {
   workspaces?: string[] | {packages?: string[]};
 } & Partial<Record<(typeof DEPENDENCY_FIELDS)[number], Record<string, string>>>;
 
-/** Workspaces declared by the root manifest, sorted by directory; without any, the root package alone. */
+/** Workspaces declared by the root manifest, sorted by directory; without any, the public root package. */
 export async function readWorkspaces(source: FileSource): Promise<Workspace[]> {
   const root = await readManifest(source, 'package.json');
   const declared = root.workspaces;
   const patterns = Array.isArray(declared) ? declared : (declared?.packages ?? []);
   if (!patterns.length) {
-    if (!root.name || !root.version) {
-      throw new Error('package.json declares no "workspaces", and has no "name" and "version" to release it by');
+    // A private root is usually a container whose packages are listed elsewhere, e.g. in `lerna.json`.
+    if (!root.name || !root.version || root.private) {
+      throw new Error(
+        'package.json declares no "workspaces", so the root package needs a "name" and a "version", and must not be private',
+      );
     }
     return [createWorkspace('.', root.name, root.version, root)];
   }
