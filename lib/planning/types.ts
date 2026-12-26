@@ -33,6 +33,8 @@ export interface PlanInput {
   allTags: string[];
   history: ReleaseHistory;
   rules: PlanRules;
+  /** Name of the release tags; `{name}@{version}` if unset. */
+  tagFormat?: string;
   /** Release changed packages as prereleases with this id. */
   preid?: string;
   /** Release packages that are on a prerelease as stable. */

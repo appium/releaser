@@ -2,13 +2,13 @@
 
 ## What gets released
 
-A package is released if its files changed since its own last `name@version` tag, or if a local dependency of it is
+A package is released if its files changed since its own last release tag, or if a local dependency of it is
 released. A `peerDependencies` entry counts only with the `workspace:` protocol. The bump level comes from the
 commits touching the package.
 
-Without `workspaces` in `package.json`, the root package is the only one; it must not be private. It is tagged
-`name@version` like any other, so a repository that used other tags needs one such tag on the commit of its latest
-release before the first run.
+Release tags are `name@version`, or as [`tagFormat`](configuration.md) says. Without `workspaces` in `package.json`,
+the root package is the only one; it must not be private. A repository that used other tags either sets `tagFormat`
+to match them, or needs a tag of the new format on the commit of its latest release before the first run.
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
 
@@ -25,7 +25,7 @@ Planning fails if:
 ## The `version` command
 
 It writes the new versions, `^` ranges of the released local dependencies, `CHANGELOG.md` files and
-`package-lock.json`, commits them as `chore: publish`, adds annotated `name@version` tags and pushes all of it
+`package-lock.json`, commits them as `chore: publish`, adds annotated release tags and pushes all of it
 to `origin` atomically.
 
 - The working tree must have no changes to tracked files, and no untracked `CHANGELOG.md` of a released package.

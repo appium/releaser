@@ -21,6 +21,8 @@ export interface ReleaserConfig {
   /** Globs of the files each package's GitHub release should carry, by package name. */
   assets: Record<string, string[]>;
   changelogTypes?: CommitType[];
+  /** Name of the release tags, with `{version}` and optionally `{name}`; `{name}@{version}` if unset. */
+  tagFormat?: string;
 }
 
 /** What migrating the config file did, or would do. */
@@ -95,9 +97,10 @@ function readRaw(raw: unknown): {config: ReleaserConfig; from: number} {
     allowBranches = [],
     assets = {},
     changelogTypes,
+    tagFormat,
   } = config as Partial<ReleaserConfig> & Pick<ReleaserConfig, 'schemaRev'>;
-  const types = changelogTypes && {changelogTypes};
-  return {config: {schemaRev, ignoreChanges, skipIfOnlyCommits, allowBranches, assets, ...types}, from};
+  const optional = {...(changelogTypes && {changelogTypes}), ...(tagFormat && {tagFormat})};
+  return {config: {schemaRev, ignoreChanges, skipIfOnlyCommits, allowBranches, assets, ...optional}, from};
 }
 
 async function readConfigFile(root: string, file?: string): Promise<{configPath: string; text: string} | undefined> {

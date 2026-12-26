@@ -54,7 +54,7 @@ describe('conventions', function () {
   });
 
   it('should render the commits of a package since its previous release', async function () {
-    const request = {root: repo.root, dir: 'packages/a', name: 'a', tag: 'a@2.1.0', previousTag: 'a@2.0.0'};
+    const request = {root: repo.root, dir: 'packages/a', tagPrefix: 'a@', tag: 'a@2.1.0', previousTag: 'a@2.0.0'};
     const entry = await renderChangelogEntry(request);
     assert.match(entry, /a@2\.0\.0\.\.\.a@2\.1\.0/);
     assert.match(entry, /\* add something/);
@@ -68,7 +68,7 @@ describe('conventions', function () {
     await other.addPackage('a', {repository});
     await other.commit('chore: init');
     await other.change('a', 'feat: add thing (#12)\n\nBREAKING CHANGE: Driver#isProxy() is gone');
-    const entry = await renderChangelogEntry({root: other.root, dir: 'packages/a', name: 'a', tag: 'a@2.0.0'});
+    const entry = await renderChangelogEntry({root: other.root, dir: 'packages/a', tagPrefix: 'a@', tag: 'a@2.0.0'});
     assert.match(entry, /\[#12\]\(https:\/\/github\.com\/appium\/x\/issues\/12\)/);
     assert.match(entry, /Driver#isProxy\(\) is gone/);
   });

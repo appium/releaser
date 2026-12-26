@@ -12,7 +12,7 @@ import {
   type PublishRegistry,
   type PublishReport,
 } from '../publishing/index.js';
-import {parseTagName} from '../versions/index.js';
+import {assertTagFormat, parseTagName} from '../versions/index.js';
 import {readWorkspaces, type Workspace} from '../workspaces/index.js';
 import {createChangeCheck} from './history.js';
 
@@ -63,6 +63,8 @@ async function readQueue({
     throw new Error('The clone is shallow; fetch the full history and tags first');
   }
   const [workspaces, tags] = await Promise.all([readWorkspaces(repository.snapshot('HEAD')), repository.listTags()]);
+  const {tagFormat} = config;
+  assertTagFormat(workspaces.length, tagFormat);
   const tree = new WorkingTree(root);
   const registry: PublishRegistry = {
     listVersions: (name) => listPublishedVersions(root, name),
@@ -70,6 +72,6 @@ async function readQueue({
     waitForVersion: (name, version) => waitForPublishedVersion(root, name, version),
   };
   const history = {hasChangedSince: createChangeCheck(repository, config)};
-  const queue = await findUnpublished({workspaces, tags, registry, history});
+  const queue = await findUnpublished({workspaces, tags, registry, history, tagFormat});
   return {workspaces, registry, queue};
 }

@@ -1,4 +1,5 @@
 export {
+  assertTagFormat,
   findLastTag,
   formatReleaseMessage,
   formatTag,

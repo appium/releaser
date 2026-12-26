@@ -1,6 +1,7 @@
 import type {ReleaserConfig} from '../config/index.js';
 import {GitRepository} from '../git/index.js';
 import {createPlan, type Plan} from '../planning/index.js';
+import {assertTagFormat} from '../versions/index.js';
 import {readWorkspaces} from '../workspaces/index.js';
 import {createHistory} from './history.js';
 
@@ -36,6 +37,9 @@ async function buildPlan(options: PlanReleaseOptions, allowExistingTags: boolean
     repository.listMergedTags(ref),
     repository.listTags(),
   ]);
+  const {tagFormat} = config;
+  assertTagFormat(workspaces.length, tagFormat);
   const history = createHistory(repository, ref, config);
-  return createPlan({workspaces, tags, allTags, history, rules: config, preid, graduate, allowExistingTags});
+  const input = {workspaces, tags, allTags, history, rules: config, tagFormat};
+  return createPlan({...input, preid, graduate, allowExistingTags});
 }

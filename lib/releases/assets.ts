@@ -1,7 +1,6 @@
 import path from 'node:path';
 
 import {formatTag} from '../versions/index.js';
-import type {Workspace} from '../workspaces/index.js';
 import type {AssetsInput, AssetsReport, MissingAssets, UploadInput} from './types.js';
 
 /** A package with assets, at its current version. */
@@ -13,10 +12,11 @@ interface Declared {
 }
 
 /** The declared assets that the tagged, current versions lack. */
-export async function findMissingAssets({workspaces, tags, assets, host}: AssetsInput): Promise<MissingAssets[]> {
+export async function findMissingAssets(input: AssetsInput): Promise<MissingAssets[]> {
+  const {tags, host} = input;
   const existing = new Set(tags);
   const missing: MissingAssets[] = [];
-  for (const {name, tag, patterns} of listDeclared(workspaces, assets)) {
+  for (const {name, tag, patterns} of listDeclared(input)) {
     if (!existing.has(tag)) {
       continue;
     }
@@ -32,9 +32,8 @@ export async function findMissingAssets({workspaces, tags, assets, host}: Assets
 
 /** Uploads the declared files that releases lack, never replacing a complete one. */
 export async function uploadMissingAssets(input: UploadInput): Promise<AssetsReport> {
-  const {workspaces, assets, packageName} = input;
   const report: AssetsReport = {uploaded: [], failed: []};
-  for (const declared of listDeclared(workspaces, assets, packageName)) {
+  for (const declared of listDeclared(input, input.packageName)) {
     try {
       await uploadPackage(input, declared, report);
     } catch (err) {
@@ -88,7 +87,7 @@ async function uploadPackage(input: UploadInput, declared: Declared, report: Ass
 }
 
 /** The packages with assets, or `packageName` alone. */
-function listDeclared(workspaces: Workspace[], assets: Record<string, string[]>, packageName?: string): Declared[] {
+function listDeclared({workspaces, assets, tagFormat}: AssetsInput, packageName?: string): Declared[] {
   const isAll = packageName === undefined;
   if (!isAll && !Object.hasOwn(assets, packageName)) {
     throw new Error(`No assets are declared for "${packageName}"`);
@@ -104,7 +103,7 @@ function listDeclared(workspaces: Workspace[], assets: Record<string, string[]>,
     .map(({name, dir, version}) => ({
       name,
       dir,
-      tag: formatTag(name, version),
+      tag: formatTag(name, version, tagFormat),
       patterns: assets[name].map((pattern) => pattern.replaceAll('{version}', version)),
     }));
 }

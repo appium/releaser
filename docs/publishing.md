@@ -10,7 +10,7 @@ run takes over.
 
 ## GitHub releases
 
-`github-release` creates a release for each `name@version` tag that has none on the `origin` repository, private
+`github-release` creates a release for each release tag that has none on the `origin` repository, private
 packages included, with that version's `CHANGELOG.md` section as its notes. It needs the
 [`gh`](https://cli.github.com) CLI and a `GH_TOKEN`. Only current versions are looked at.
 

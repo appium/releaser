@@ -2,6 +2,7 @@
   "$schema": "./schema/releaser.config.schema.json",
   "schemaRev": 1,
   "allowBranches": ["main"],
+  "tagFormat": "v{version}",
   "ignoreChanges": [".github/**", "test/**"],
   "skipIfOnlyCommits": ["build(deps-dev)"],
   "changelogTypes": [

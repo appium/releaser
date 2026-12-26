@@ -10,7 +10,8 @@ export interface ChangelogRequest {
   root: string;
   /** Repo-relative package directory; its manifest must already hold the new version. */
   dir: string;
-  name: string;
+  /** What the tags of this package start with, before the version. */
+  tagPrefix: string;
   /** Tag of the release being written, and of the one before it. */
   tag: string;
   previousTag?: string;
@@ -18,7 +19,7 @@ export interface ChangelogRequest {
 
 /** The changelog section for the commits touching a package since its previous release. */
 export async function renderChangelogEntry(
-  {root, dir, name, tag, previousTag}: ChangelogRequest,
+  {root, dir, tagPrefix, tag, previousTag}: ChangelogRequest,
   types?: CommitType[],
 ): Promise<string> {
   // Numeric issues only, else e.g. `Driver#isProxy()` gets a link. The option is missing from the preset's types.
@@ -29,7 +30,7 @@ export async function renderChangelogEntry(
     .readPackage(path.join(root, dir, 'package.json'))
     .context({currentTag: tag, previousTag, linkCompare: Boolean(previousTag)})
     // Without the prefix, any version-like tag would pass for the previous release.
-    .tags({prefix: `${name}@`})
+    .tags({prefix: tagPrefix})
     .commits({path: dir, from: previousTag, to: 'HEAD'});
   let entry = '';
   for await (const chunk of generator.write()) {

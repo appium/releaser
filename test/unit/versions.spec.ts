@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 
-import {findLastTag, formatReleaseMessage, incrementVersion, parseReleaseMessage} from '../../lib/versions/index.js';
+import {
+  assertTagFormat,
+  findLastTag,
+  formatReleaseMessage,
+  formatTag,
+  incrementVersion,
+  parseReleaseMessage,
+} from '../../lib/versions/index.js';
 
 describe('versions', function () {
   it('should increment a stable version', function () {
@@ -38,6 +45,19 @@ describe('versions', function () {
     assert.equal(findLastTag('a', tags), 'a@1.10.0');
     assert.equal(findLastTag('@scope/a', tags), '@scope/a@4.0.0');
     assert.equal(findLastTag('c', tags), undefined);
+  });
+
+  it('should name tags as the format says', function () {
+    assert.equal(formatTag('a', '1.0.0', 'v{version}'), 'v1.0.0');
+    assert.equal(formatTag('a', '1.0.0', '{name}-v{version}'), 'a-v1.0.0');
+    const tags = ['v1.9.0', 'v1.10.0', 'a@3.0.0', 'vnext'];
+    assert.equal(findLastTag('a', tags, 'v{version}'), 'v1.10.0');
+  });
+
+  it('should refuse a format without the name for several packages', function () {
+    assertTagFormat(1, 'v{version}');
+    assertTagFormat(2);
+    assert.throws(() => assertTagFormat(2, 'v{version}'), /needs "\{name\}"/);
   });
 
   it('should write a release commit message that it can read back', function () {

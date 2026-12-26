@@ -44,6 +44,11 @@
         }
       }
     },
+    "tagFormat": {
+      "description": "A git tag name ending in `{version}`, such as `v{version}`; `{name}` may be left out with one package only",
+      "type": "string",
+      "pattern": "^(?:[^{}\\s~^:?*\\[\\\\]|\\{name\\})*\\{version\\}$"
+    },
     "changelogTypes": {
       "description": "`types` of conventional-changelog-conventionalcommits",
       "type": "array",

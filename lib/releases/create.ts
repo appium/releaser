@@ -6,11 +6,11 @@ import type {ReleasesInput, ReleasesReport} from './types.js';
 
 /** Creates the releases that the tags of the current versions lack. */
 export async function createMissingReleases(input: ReleasesInput): Promise<ReleasesReport> {
-  const {workspaces, tags, host, changelogs, dryRun} = input;
+  const {workspaces, tags, host, changelogs, tagFormat, dryRun} = input;
   const existing = new Set(tags);
   const report: ReleasesReport = {created: [], failed: []};
   for (const {name, version, dir} of workspaces) {
-    const tag = formatTag(name, version);
+    const tag = formatTag(name, version, tagFormat);
     if (!existing.has(tag)) {
       continue;
     }

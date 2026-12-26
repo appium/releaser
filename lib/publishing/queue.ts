@@ -5,7 +5,8 @@ import {collectWithDependents, mapDependents, sortByDependencies, type Workspace
 import type {PendingPackage, PublishQueue, QueueInput} from './types.js';
 
 /** The current versions of public packages that are missing from the registry. */
-export async function findUnpublished({workspaces, tags, history, registry}: QueueInput): Promise<PublishQueue> {
+export async function findUnpublished(input: QueueInput): Promise<PublishQueue> {
+  const {workspaces, tags, history, registry, tagFormat} = input;
   const existing = new Set(tags);
   const packages = sortByDependencies(
     workspaces.filter((workspace) => !workspace.private),
@@ -19,11 +20,12 @@ export async function findUnpublished({workspaces, tags, history, registry}: Que
       continue;
     }
     const spec = formatTag(name, version);
-    if (!existing.has(spec)) {
+    const tag = formatTag(name, version, tagFormat);
+    if (!existing.has(tag)) {
       queue.untagged.push(spec);
-    } else if (await history.hasChangedSince(dir, spec)) {
+    } else if (await history.hasChangedSince(dir, tag)) {
       // Publishing would put other code under the version than its tag marks.
-      const reason = `the package has changed since the tag ${spec}; release it, or publish from the tag`;
+      const reason = `the package has changed since the tag ${tag}; release it, or publish from the tag`;
       queue.blocked.push({name, spec, reason});
     } else {
       queue.ready.push({name, version, dir, spec});

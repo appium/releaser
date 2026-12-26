@@ -6,7 +6,7 @@ import {WorkingTree} from '../files/index.js';
 import {GitRepository} from '../git/index.js';
 import {runScript, updateLockfile} from '../npm/index.js';
 import type {Plan, PlannedRelease} from '../planning/index.js';
-import {formatReleaseMessage} from '../versions/index.js';
+import {formatReleaseMessage, formatTag} from '../versions/index.js';
 import {planRelease, type PlanReleaseOptions} from './plan.js';
 
 export const REMOTE = 'origin';
@@ -92,7 +92,7 @@ async function commitRelease(
 ): Promise<void> {
   const written = await writeRelease(repository, tree, options, releases);
   await repository.stage(written);
-  await repository.commit(formatReleaseMessage(releases.map(({tag}) => tag)));
+  await repository.commit(formatReleaseMessage(releases.map(({name, to}) => formatTag(name, to))));
   for (const {tag} of releases) {
     await repository.createTag(tag);
     tags.push(tag);
@@ -137,8 +137,10 @@ async function writeRelease(
     releases,
     files: tree,
     scripts: createScripts(root),
-    renderEntry: ({name, dir, tag, lastTag}) =>
-      renderChangelogEntry({root, dir, name, tag, previousTag: lastTag}, config.changelogTypes),
+    renderEntry: ({name, dir, tag, lastTag}) => {
+      const tagPrefix = formatTag(name, '', config.tagFormat);
+      return renderChangelogEntry({root, dir, tagPrefix, tag, previousTag: lastTag}, config.changelogTypes);
+    },
   });
   if (await repository.isTracked(LOCKFILE)) {
     await updateLockfile(root);

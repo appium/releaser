@@ -50,7 +50,7 @@ jobs:
         check-latest: true
     # Without the tag, the whole history would count as unreleased.
     - run: |
-        tag="@appium/releaser@$(node -p 'require("./package.json").version')"
+        tag="v$(node -p 'require("./package.json").version')"
         if ! git rev-parse --verify --quiet "refs/tags/$tag"; then
           echo "::error::Tag $tag is missing; push it on the commit of that release, then run this again"
           exit 1

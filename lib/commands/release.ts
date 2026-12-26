@@ -2,7 +2,7 @@ import {GitRepository} from '../git/index.js';
 import type {Plan} from '../planning/index.js';
 import {assertDistTag, assertPrereleasesTagged, type PublishReport} from '../publishing/index.js';
 import type {ReleasesReport} from '../releases/index.js';
-import {parseTagName, RELEASE_SUBJECT} from '../versions/index.js';
+import {formatTag, parseTagName, RELEASE_SUBJECT} from '../versions/index.js';
 import {createGithubReleases} from './github-release.js';
 import {publishPackages} from './publish.js';
 import {REMOTE, versionCheckedRelease, type VersionReleaseOptions, type VersionResult} from './version.js';
@@ -35,9 +35,9 @@ export async function releasePackages(options: ReleaseOptions): Promise<ReleaseR
   if (dryRun) {
     // Before the dry run of `version`, which leaves the tree changed.
     const npm = await publishPackages({root, config, distTag, dryRun});
-    const github = await createGithubReleases({root, dryRun});
+    const github = await createGithubReleases({root, config, dryRun});
     const version = await versionCheckedRelease(options, checkPlan);
-    return addPlanned({version, github, npm});
+    return addPlanned({version, github, npm}, config.tagFormat);
   }
   let version = await versionCheckedRelease(options, checkPlan);
   if (version.outcome === 'superseded' && (await catchUpWithReleases(root))) {
@@ -47,7 +47,7 @@ export async function releasePackages(options: ReleaseOptions): Promise<ReleaseR
     return {version, github: {created: [], failed: []}, npm: {published: [], failed: [], untagged: []}};
   }
   // As with lerna, releases come first; a failed publish must not leave them out.
-  const github = await createGithubReleases({root});
+  const github = await createGithubReleases({root, config});
   const npm = await publishPackages({root, config, distTag});
   return {version, github, npm};
 }
@@ -69,16 +69,17 @@ async function catchUpWithReleases(root: string): Promise<boolean> {
 }
 
 /** Adds what the planned versions would bring to a dry run, in place of the ones they supersede. */
-function addPlanned({version, github, npm}: ReleaseResult): ReleaseResult {
+function addPlanned({version, github, npm}: ReleaseResult, tagFormat?: string): ReleaseResult {
   const names = new Set(version.releases.map(({name}) => name));
   const isKept = (spec: string) => !names.has(parseTagName(spec));
+  const superseded = new Set(version.releases.map(({name, from}) => formatTag(name, from, tagFormat)));
   const tags = version.releases.map(({tag}) => tag);
-  const publicTags = version.releases.filter((release) => !release.private).map(({tag}) => tag);
+  const publicSpecs = version.releases.filter((release) => !release.private).map(({name, to}) => formatTag(name, to));
   return {
     version,
-    github: {...github, created: [...github.created.filter(isKept), ...tags]},
+    github: {...github, created: [...github.created.filter((tag) => !superseded.has(tag)), ...tags]},
     npm: {
-      published: [...npm.published.filter(isKept), ...publicTags],
+      published: [...npm.published.filter(isKept), ...publicSpecs],
       failed: npm.failed.filter(({spec}) => isKept(spec)),
       untagged: npm.untagged.filter(isKept),
     },

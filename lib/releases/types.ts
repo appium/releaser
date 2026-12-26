@@ -38,6 +38,8 @@ export interface ReleasesInput {
   tags: string[];
   host: ReleaseHost;
   changelogs: ChangelogSource;
+  /** Name of the release tags; `{name}@{version}` if unset. */
+  tagFormat?: string;
   /** Only report what is missing. */
   dryRun?: boolean;
 }
@@ -57,6 +59,8 @@ export interface AssetsInput {
   /** Globs of the files each release should carry, by package name; `{version}` stands for its version. */
   assets: Record<string, string[]>;
   host: AssetHost;
+  /** Name of the release tags; `{name}@{version}` if unset. */
+  tagFormat?: string;
 }
 
 /** What to upload, and from where. */

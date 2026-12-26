@@ -27,7 +27,7 @@ export async function uploadAssets({root, config, packageName, dryRun}: UploadAs
     },
   };
   return uploadMissingAssets({
-    ...(await readReleaseState(repository)),
+    ...(await readReleaseState(repository, config)),
     assets: config.assets,
     files: new WorkingTree(root),
     history,
@@ -42,5 +42,6 @@ export async function findReleaseAssets({root, config}: Project): Promise<Missin
   if (!Object.keys(config.assets).length) {
     return [];
   }
-  return findMissingAssets({...(await readReleaseState(new GitRepository(root))), assets: config.assets});
+  const state = await readReleaseState(new GitRepository(root), config);
+  return findMissingAssets({...state, assets: config.assets});
 }

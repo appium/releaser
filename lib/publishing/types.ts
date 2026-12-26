@@ -21,6 +21,8 @@ export interface QueueInput {
   tags: string[];
   history: PublishHistory;
   registry: PublishRegistry;
+  /** Name of the release tags; `{name}@{version}` if unset. */
+  tagFormat?: string;
 }
 
 /** A package version missing from the registry. */
@@ -28,7 +30,7 @@ export interface PendingPackage {
   name: string;
   version: string;
   dir: string;
-  /** `name@version`, which is also its tag. */
+  /** `name@version`. */
   spec: string;
 }
 

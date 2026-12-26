@@ -292,4 +292,29 @@ describe('release of a repository without workspaces', function () {
 
     assert.equal((await release()).version.outcome, 'nothing');
   });
+
+  it('should tag as `tagFormat` says, and keep `name@version` elsewhere', async function () {
+    const custom = parseConfig({schemaRev: 1, tagFormat: 'v{version}'});
+    await repo.tag('v1.0.0');
+    await repo.runGit('push', '--quiet', 'origin', 'v1.0.0');
+    await repo.write('index.js', '// a feature\n');
+    await repo.commit('feat: add something');
+
+    const planned = await releasePackages({root: repo.root, config: custom, dryRun: true});
+    assert.deepEqual(planned.github.created, ['v1.1.0']);
+    assert.deepEqual(planned.npm.published, ['@scope/solo@1.1.0']);
+    await repo.runGit('checkout', '--quiet', '--', '.');
+
+    const release = () => releasePackages({root: repo.root, config: custom});
+    const {version, github, npm} = await release();
+    assert.equal(version.outcome, 'released');
+    assert.deepEqual(github.created, ['v1.1.0']);
+    assert.deepEqual(npm, {published: ['@scope/solo@1.1.0'], failed: [], untagged: []});
+    assert.equal((await repo.runGit('tag', '--points-at', 'HEAD')).trim(), 'v1.1.0');
+    assert.equal((await repo.runGit('log', '-1', '--format=%B')).trim(), 'chore: publish\n\n - @scope/solo@1.1.0');
+    assert.match(await repo.read('CHANGELOG.md'), /compare\/v1\.0\.0\.\.\.v1\.1\.0/);
+    assert.match((await gh.readReleases())['v1.1.0'].notes, /add something/);
+
+    assert.equal((await release()).version.outcome, 'nothing');
+  });
 });

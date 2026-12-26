@@ -26,6 +26,7 @@
 | `skipIfOnlyCommits` | A package whose commits all start with one of these is not released on its own |
 | `assets` | Files the GitHub release of each package should carry, see [Release assets](publishing.md#release-assets) |
 | `changelogTypes` | `types` of [`conventional-changelog-conventionalcommits`](https://www.npmjs.com/package/conventional-changelog-conventionalcommits) |
+| `tagFormat` | Name of the release tags, `{name}@{version}` if unset. It ends in `{version}`; `{name}` may be left out with one package only, e.g. `v{version}` |
 
 The file is checked against [the schema](../schema/releaser.config.schema.json) on every run. A file of an older
 `schemaRev` still works: it is migrated in memory, with a warning. `migrate` rewrites it (`--dry-run` only prints
