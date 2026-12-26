@@ -1,7 +1,8 @@
+import type {PlannedRelease} from '../planning/index.js';
 import {prependEntry} from './changelog.js';
 import {updateManifest} from './manifest.js';
 import {sortByDependencies} from './order.js';
-import type {ApplyInput} from './types.js';
+import type {ApplyInput, ReleaseScripts} from './types.js';
 
 /**
  * Writes the versions, local ranges and changelogs of a release, running the `preversion` and
@@ -31,4 +32,12 @@ export async function applyReleases({releases, files, scripts, renderEntry}: App
   }
   await scripts.runScript('.', 'version');
   return written;
+}
+
+/** Runs the `postversion` scripts, in the order of the others; meant for after committing and tagging. */
+export async function runPostversionScripts(releases: PlannedRelease[], scripts: ReleaseScripts): Promise<void> {
+  for (const {dir} of sortByDependencies(releases)) {
+    await scripts.runScript(dir, 'postversion');
+  }
+  await scripts.runScript('.', 'postversion');
 }

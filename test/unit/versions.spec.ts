@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 
-import {findLastTag, incrementVersion, parseReleaseMessage} from '../../lib/versions/index.js';
+import {findLastTag, formatReleaseMessage, incrementVersion, parseReleaseMessage} from '../../lib/versions/index.js';
 
 describe('versions', function () {
   it('should increment a stable version', function () {
@@ -38,6 +38,12 @@ describe('versions', function () {
     assert.equal(findLastTag('a', tags), 'a@1.10.0');
     assert.equal(findLastTag('@scope/a', tags), '@scope/a@4.0.0');
     assert.equal(findLastTag('c', tags), undefined);
+  });
+
+  it('should write a release commit message that it can read back', function () {
+    const message = formatReleaseMessage(['@scope/a@1.0.1', 'b@2.0.0-beta.0']);
+    assert.equal(message, 'chore: publish\n\n - @scope/a@1.0.1\n - b@2.0.0-beta.0');
+    assert.deepEqual([...parseReleaseMessage(message).keys()], ['@scope/a', 'b']);
   });
 
   it('should read the releases from a release commit message', function () {

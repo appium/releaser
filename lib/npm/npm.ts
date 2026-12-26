@@ -34,6 +34,9 @@ export async function runScript(root: string, dir: string, name: string): Promis
 
 /** Brings `package-lock.json` in line with the manifests, without installing anything. */
 export function updateLockfile(root: string): Promise<void> {
-  const args = ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'];
-  return runVisibly('npm', args, {cwd: root});
+  // Through a shell, as Windows cannot start `npm.cmd` directly.
+  return runVisibly('npm install --package-lock-only --ignore-scripts --no-audit --no-fund', [], {
+    cwd: root,
+    shell: true,
+  });
 }

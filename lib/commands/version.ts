@@ -1,22 +1,24 @@
 import path from 'node:path';
 
-import {applyReleases, sortByDependencies} from '../apply/index.js';
+import {applyReleases, type ReleaseScripts, runPostversionScripts} from '../apply/index.js';
 import {renderChangelogEntry} from '../conventions/index.js';
 import {WorkingTree} from '../files/index.js';
 import {GitRepository} from '../git/index.js';
 import {runScript, updateLockfile} from '../npm/index.js';
 import type {Plan, PlannedRelease} from '../planning/index.js';
-import {RELEASE_SUBJECT} from '../versions/index.js';
+import {formatReleaseMessage} from '../versions/index.js';
 import {planRelease, type PlanReleaseOptions} from './plan.js';
 
 const REMOTE = 'origin';
 const LOCKFILE = 'package-lock.json';
 
+/** What to release, and whether to publish it. */
 export interface VersionReleaseOptions extends Omit<PlanReleaseOptions, 'ref'> {
   /** Write the files, but leave committing, tagging and pushing out. */
   dryRun?: boolean;
 }
 
+/** The plan that was carried out, and how that ended; a superseded release has no plan. */
 export interface VersionResult extends Plan {
   /** `superseded`: the remote branch has moved, so the run for its new head releases instead. */
   outcome: 'released' | 'dry-run' | 'nothing' | 'superseded';
@@ -44,6 +46,12 @@ export async function versionRelease(options: VersionReleaseOptions): Promise<Ve
     return {outcome: 'nothing', ...plan};
   }
 
+  // The clean tree check skips untracked files, and e.g. a leftover changelog would get the entry twice.
+  const untracked = await repository.listUntracked(plan.releases.map(({dir}) => `${dir}/CHANGELOG.md`));
+  if (untracked.length) {
+    throw new Error(`Untracked files would be overwritten, remove or commit them: ${untracked.join(', ')}`);
+  }
+
   const tree = new WorkingTree(root);
   if (!branch) {
     await writeRelease(repository, tree, options, plan.releases);
@@ -57,32 +65,56 @@ export async function versionRelease(options: VersionReleaseOptions): Promise<Ve
     await tree.removeCreated();
   };
   try {
-    const written = await writeRelease(repository, tree, options, plan.releases);
-    await repository.stage(written);
-    await repository.commit(buildMessage(plan.releases));
-    for (const {tag} of plan.releases) {
-      await repository.createTag(tag);
-      tags.push(tag);
-    }
-    for (const {dir} of sortByDependencies(plan.releases)) {
-      await runScript(root, dir, 'postversion');
-    }
-    await runScript(root, '.', 'postversion');
+    await commitRelease(repository, tree, options, plan.releases, tags);
   } catch (err) {
     await undo();
     throw err;
   }
+  return {outcome: await pushRelease(repository, branch, tags, undo), ...plan};
+}
+
+/** Writes, commits and tags the release, then runs `postversion`; `tags` collects the created ones. */
+async function commitRelease(
+  repository: GitRepository,
+  tree: WorkingTree,
+  options: VersionReleaseOptions,
+  releases: PlannedRelease[],
+  tags: string[],
+): Promise<void> {
+  const written = await writeRelease(repository, tree, options, releases);
+  await repository.stage(written);
+  await repository.commit(formatReleaseMessage(releases.map(({tag}) => tag)));
+  for (const {tag} of releases) {
+    await repository.createTag(tag);
+    tags.push(tag);
+  }
+  await runPostversionScripts(releases, createScripts(options.root));
+}
+
+/** Pushes the release commit and its tags, and undoes them if they did not arrive. */
+async function pushRelease(
+  repository: GitRepository,
+  branch: string,
+  tags: string[],
+  undo: () => Promise<void>,
+): Promise<'released' | 'superseded'> {
+  const commit = await repository.getHead();
   try {
     await repository.push(REMOTE, branch, tags);
   } catch (err) {
+    const behind = await repository.isBehind(REMOTE, branch).catch(() => undefined);
+    // A failed push may still have arrived, e.g. if the connection dropped right after.
+    if (behind !== undefined && (await repository.isFetched(commit))) {
+      return 'released';
+    }
     // Kept local tags would make a rerun consider these versions released.
     await undo();
-    if (await repository.isBehind(REMOTE, branch).catch(() => false)) {
-      return superseded;
+    if (behind) {
+      return 'superseded';
     }
     throw err;
   }
-  return {outcome: 'released', ...plan};
+  return 'released';
 }
 
 /** Writes the manifests, changelogs and lockfile of the release and returns their paths. */
@@ -95,7 +127,7 @@ async function writeRelease(
   const written = await applyReleases({
     releases,
     files: tree,
-    scripts: {runScript: (dir, name) => runScript(root, dir, name)},
+    scripts: createScripts(root),
     renderEntry: ({name, dir, tag, lastTag}) =>
       renderChangelogEntry({root, dir, name, tag, previousTag: lastTag}, config.changelogTypes),
   });
@@ -118,7 +150,7 @@ async function findReleaseBranch(repository: GitRepository, allowed: string[]): 
   return branch;
 }
 
-/** The release commit message, as lerna writes it. */
-function buildMessage(releases: PlannedRelease[]): string {
-  return [RELEASE_SUBJECT, '', ...releases.map(({tag}) => ` - ${tag}`)].join('\n');
+/** Serves the script port of `apply` with npm. */
+function createScripts(root: string): ReleaseScripts {
+  return {runScript: (dir, name) => runScript(root, dir, name)};
 }

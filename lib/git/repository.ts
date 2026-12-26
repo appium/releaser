@@ -66,6 +66,11 @@ export class GitRepository {
     return this.listLines('status', '--porcelain', '--untracked-files=no');
   }
 
+  /** Those of `files` that exist without being tracked, ignored ones included. */
+  listUntracked(files: string[]): Promise<string[]> {
+    return this.listLines('ls-files', '--others', '--', ...files);
+  }
+
   async isTracked(file: string): Promise<boolean> {
     return (await this.listLines('ls-files', '--', file)).length > 0;
   }
@@ -74,6 +79,11 @@ export class GitRepository {
   async isBehind(remote: string, branch: string): Promise<boolean> {
     await this.run('fetch', '--quiet', remote, `refs/heads/${branch}`);
     return Number(await this.run('rev-list', '--count', 'HEAD..FETCH_HEAD')) > 0;
+  }
+
+  /** Whether the branch that `isBehind` fetched last holds `commit`. */
+  async isFetched(commit: string): Promise<boolean> {
+    return Number(await this.run('rev-list', '--count', `FETCH_HEAD..${commit}`)) === 0;
   }
 
   async stage(files: string[]): Promise<void> {

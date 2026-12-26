@@ -10,6 +10,8 @@ export const CONFIG_FILE = 'releaser.config.json';
 
 /** How a repository is released. */
 export interface ReleaserConfig {
+  /** Revision of the config format. */
+  schemaRev: number;
   /** Globs of files that do not make a package "changed"; a glob without `/` matches by basename. */
   ignoreChanges: string[];
   /** A package whose commits all start with one of these is not released on its own. */
@@ -36,7 +38,7 @@ export interface ConfigMigration {
 export async function loadConfig(root: string, file?: string): Promise<ReleaserConfig> {
   const source = await readConfigFile(root, file);
   if (!source) {
-    return parseConfig({});
+    return parseConfig({schemaRev: CURRENT_SCHEMA_REV});
   }
   return describeFailure(source.configPath, () => {
     const {config, from} = readRaw(JSON.parse(source.text));
@@ -81,15 +83,18 @@ export async function migrateConfigFile(
 }
 
 function readRaw(raw: unknown): {config: ReleaserConfig; from: number} {
-  const {config, from} = migrateConfig(assertObject(raw));
+  // Code may set a key to `undefined`, which the validator throws on; a JSON round trip drops it.
+  const {config, from} = migrateConfig(JSON.parse(JSON.stringify(assertObject(raw))));
   assertMatchesSchema(config);
   const {
+    schemaRev,
     ignoreChanges = [],
     skipIfOnlyCommits = [],
     allowBranches = [],
     changelogTypes,
-  } = config as Partial<ReleaserConfig>;
-  return {config: {ignoreChanges, skipIfOnlyCommits, allowBranches, changelogTypes}, from};
+  } = config as Partial<ReleaserConfig> & Pick<ReleaserConfig, 'schemaRev'>;
+  const types = changelogTypes && {changelogTypes};
+  return {config: {schemaRev, ignoreChanges, skipIfOnlyCommits, allowBranches, ...types}, from};
 }
 
 async function readConfigFile(root: string, file?: string): Promise<{configPath: string; text: string} | undefined> {

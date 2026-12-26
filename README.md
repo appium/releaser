@@ -32,7 +32,7 @@ in a checkout that is behind, or not higher than the current one, as with a `--p
 `package-lock.json`, commits them as `chore: publish`, adds annotated `name@version` tags and pushes all of it
 to `origin` atomically.
 
-- The working tree must have no changes to tracked files.
+- The working tree must have no changes to tracked files, and no untracked `CHANGELOG.md` of a released package.
 - If `origin` has moved, nothing is released and the exit code is 0; the run for the new head takes over.
 - A failure undoes the commit, the tags and the changes to tracked files, so the command can be run again.
 - `preversion`, `version` and `postversion` scripts of the root and of released packages run as with `lerna`.
@@ -65,9 +65,9 @@ to `origin` atomically.
 | `skipIfOnlyCommits` | A package whose commits all start with one of these is not released on its own |
 | `changelogTypes` | `types` of [`conventional-changelog-conventionalcommits`](https://www.npmjs.com/package/conventional-changelog-conventionalcommits) |
 
-The file is checked against [the schema](schema/releaser.config.schema.json) on every run. A file in an older
-format, including one without `schemaRev`, still works: it is migrated in memory, with a warning. `migrate`
-rewrites it (`--dry-run` only prints the result).
+The file is checked against [the schema](schema/releaser.config.schema.json) on every run. A file of an older
+`schemaRev` still works: it is migrated in memory, with a warning. `migrate` rewrites it (`--dry-run` only prints
+the result).
 
 ## Development
 

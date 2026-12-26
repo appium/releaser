@@ -9,6 +9,7 @@ import {TestRepo} from './helpers/repo.js';
 // The adapters run against a real repository here.
 describe('commands', function () {
   const config = parseConfig({
+    schemaRev: 1,
     ignoreChanges: ['**/test/**', '*.md', 'packages/held/**'],
     changelogTypes: [{type: 'feat'}, {type: 'docs', effect: 'hidden'}],
   });
@@ -45,7 +46,7 @@ describe('commands', function () {
   });
 
   it('should release a package without tags once it is not ignored', async function () {
-    const {releases} = await planRelease({root: repo.root, config: parseConfig({})});
+    const {releases} = await planRelease({root: repo.root, config: parseConfig({schemaRev: 1})});
     assert.ok(releases.some(({name}) => name === 'held'));
   });
 
@@ -63,7 +64,7 @@ describe('commands', function () {
     await rewritten.tag('a@1.0.1');
     // Like a rebase: the same content in a new commit, leaving the tag behind.
     await rewritten.runGit('commit', '--amend', '-m', 'chore: publish again');
-    await assert.rejects(planRelease({root: rewritten.root, config: parseConfig({})}), /a@1\.0\.1/);
+    await assert.rejects(planRelease({root: rewritten.root, config: parseConfig({schemaRev: 1})}), /a@1\.0\.1/);
   });
 
   it('should find the root and the default config from a subdirectory', async function () {

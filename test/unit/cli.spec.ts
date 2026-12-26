@@ -15,7 +15,7 @@ describe('cli', function () {
     const repo = await TestRepo.create();
     t.after(() => repo.remove());
     await repo.addPackage('a', {});
-    await repo.writeJson('packages/a/my.json', {});
+    await repo.writeJson('packages/a/my.json', {schemaRev: 1});
     await repo.commit('chore: init');
     t.mock.method(console, 'log', () => {});
     assert.equal(await runCli(['plan', '--cwd', `${repo.root}/packages/a`, '--config', 'my.json']), 0);
@@ -36,14 +36,13 @@ describe('cli', function () {
     );
   });
 
-  it('should migrate an outdated config', async function (t) {
+  it('should report whether the config needs migrating', async function (t) {
     const repo = await TestRepo.create();
     t.after(() => repo.remove());
-    await repo.writeJson('releaser.config.json', {});
+    await repo.writeJson('releaser.config.json', {schemaRev: 1});
     const log = t.mock.method(console, 'log', () => {});
     assert.equal(await runCli(['migrate', '--cwd', repo.root]), 0);
-    assert.match(String(log.mock.calls[0].arguments[0]), /from schemaRev 0 to 1/);
-    assert.match(await repo.read('releaser.config.json'), /"schemaRev": 1/);
+    assert.match(String(log.mock.calls[0].arguments[0]), /is up to date \(schemaRev 1\)/);
   });
 
   it('should reject options of another command', async function (t) {

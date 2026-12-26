@@ -1,5 +1,4 @@
-// Plans each historic `chore: publish` release from its parent commit and compares with what was released.
-// With `--apply` it also versions the parent in a throwaway clone and compares the files with the release commit.
+// Plans each historic `chore: publish` release from its parent and compares; `--apply` compares the files too.
 // Usage: npm run replay -- <repo> [--limit <n>] [--apply]
 import {execFile} from 'node:child_process';
 import {mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises';
@@ -167,6 +166,7 @@ async function buildHistoricConfig(root, ref) {
     () => false,
   );
   return parseConfig({
+    schemaRev: 1,
     ignoreChanges: lerna.ignoreChanges ?? [],
     skipIfOnlyCommits: skipsDevDeps ? ['chore(deps-dev)'] : [],
     // Preset 10 spells `hidden: true` as `effect: 'hidden'`.
