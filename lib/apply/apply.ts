@@ -44,7 +44,7 @@ export async function runPostversionScripts(releases: PlannedRelease[], scripts:
   await runRootScript(releases, scripts, 'postversion');
 }
 
-/** Runs a script of the repository root, unless the root is itself a released package and ran it. */
+// As lerna does: a root that is itself released runs its scripts as a package only, next to others too.
 async function runRootScript(releases: PlannedRelease[], scripts: ReleaseScripts, name: string): Promise<void> {
   if (!releases.some(({dir}) => dir === '.')) {
     await scripts.runScript('.', name);

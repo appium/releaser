@@ -16,8 +16,14 @@ that land on `main` pick the version. When squash-merging a PR of one commit, Gi
 instead of the PR title, so check it. Any change outside `.github/` and `test/` releases at least a patch, except
 `build(deps-dev)` commits.
 
-If a bug blocks the release of its own fix, let that PR also change the `Release` step to run an earlier version,
-1.4.0 or later: `cd "$RUNNER_TEMP" && npx --yes @appium/releaser@<version> release --cwd "$GITHUB_WORKSPACE"`.
+If a bug blocks the release of its own fix, let that PR also replace the command of the `Release` step, to run an
+earlier version, 1.4.0 or later. It installs through Socket Firewall, as the other dependencies are:
+
+```bash
+sfw npm install --prefix "$RUNNER_TEMP/releaser" @appium/releaser@<version>
+"$RUNNER_TEMP/releaser/node_modules/.bin/appium-releaser" release
+```
+
 Unlike a release from your machine, this keeps provenance and needs no one-time password. Change it back afterwards.
 
 ## Documentation
