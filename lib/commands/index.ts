@@ -1,3 +1,5 @@
+export {findReleaseAssets, uploadAssets} from './assets.js';
+export type {UploadAssetsOptions} from './assets.js';
 export {createGithubReleases} from './github-release.js';
 export {writeStepOutputs} from './outputs.js';
 export {planPastRelease, planRelease} from './plan.js';

@@ -10,6 +10,7 @@
   "allowBranches": ["main"],
   "ignoreChanges": ["**/test/**", "**/*.md"],
   "skipIfOnlyCommits": ["chore(deps-dev)"],
+  "assets": {"my-server": ["packages/server/apks/server-v{version}.apk"]},
   "changelogTypes": [
     {"type": "feat", "section": "Features"},
     {"type": "chore", "scope": "deps-dev", "effect": "hidden"}
@@ -23,6 +24,7 @@
 | `allowBranches` | Globs of branches `version` may release from; any branch if unset |
 | `ignoreChanges` | Globs of files that do not make a package "changed". A glob without `/` matches by basename |
 | `skipIfOnlyCommits` | A package whose commits all start with one of these is not released on its own |
+| `assets` | Files the GitHub release of each package should carry, see [Release assets](publishing.md#release-assets) |
 | `changelogTypes` | `types` of [`conventional-changelog-conventionalcommits`](https://www.npmjs.com/package/conventional-changelog-conventionalcommits) |
 
 The file is checked against [the schema](../schema/releaser.config.schema.json) on every run. A file of an older

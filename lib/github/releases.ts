@@ -14,21 +14,40 @@ export class GitHubReleases {
   }
 
   async hasRelease(tag: string): Promise<boolean> {
-    try {
-      await this.run(['view', tag, '--json', 'tagName']);
-      return true;
-    } catch (err) {
-      if (/release not found/i.test((err as {stderr?: string}).stderr ?? '')) {
-        return false;
-      }
-      throw err;
+    return (await this.view(tag, 'tagName')) !== undefined;
+  }
+
+  /** The assets of the release of `tag`; unset if there is no release. */
+  async findAssets(tag: string): Promise<{name: string; complete: boolean}[] | undefined> {
+    const json = await this.view(tag, 'assets');
+    if (json === undefined) {
+      return undefined;
     }
+    const {assets} = JSON.parse(json) as {assets: {name: string; state: string}[]};
+    // A failed upload can leave an empty asset behind, in another state.
+    return assets.map(({name, state}) => ({name, complete: state === 'uploaded'}));
   }
 
   /** `tag` must already be on the remote. */
   async createRelease({tag, notes, prerelease}: {tag: string; notes: string; prerelease: boolean}): Promise<void> {
     const flags = ['--title', tag, '--notes-file', '-', '--verify-tag', ...(prerelease ? ['--prerelease'] : [])];
     await this.run(['create', tag, ...flags], notes);
+  }
+
+  /** `replace` deletes an asset of the same name first. */
+  async uploadAsset(tag: string, file: string, {replace = false} = {}): Promise<void> {
+    await this.run(['upload', tag, file, ...(replace ? ['--clobber'] : [])]);
+  }
+
+  private async view(tag: string, field: string): Promise<string | undefined> {
+    try {
+      return await this.run(['view', tag, '--json', field]);
+    } catch (err) {
+      if (/release not found/i.test((err as {stderr?: string}).stderr ?? '')) {
+        return undefined;
+      }
+      throw err;
+    }
   }
 
   private run([command, ...args]: string[], input?: string): Promise<string> {

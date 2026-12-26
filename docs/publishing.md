@@ -14,6 +14,32 @@ run takes over.
 packages included, with that version's `CHANGELOG.md` section as its notes. It needs the
 [`gh`](https://cli.github.com) CLI and a `GH_TOKEN`. Only current versions are looked at.
 
+## Release assets
+
+The config declares the files that releases should carry, by package name, as globs from the repository root.
+`{version}` stands for the version of the package:
+
+```json
+"assets": {
+  "my-server": ["packages/server/apks/server-v{version}.apk", "packages/server/apks/server-test.apk"]
+}
+```
+
+A release is missing assets if a pattern matches none of its asset names, so only the file name part of a pattern
+counts there. A glob is satisfied by any one match: to notice a partial upload, list each file that must be there.
+
+Building them is up to the workflow. `plan --json` lists the releases to build for, on every run, so that a failed
+build or upload is retried by the next one. Check out the tag, build, then run
+`upload-assets --package <name>`:
+
+- Each matching file that the release lacks is uploaded. Nothing is overwritten, except an empty asset left by a
+  failed upload.
+- Nothing is uploaded if the package has changed since the tag, by the rules of `publish`. Only commits are looked
+  at, so build from a clean checkout.
+- A missing tag, release or file is an error. Other files are still uploaded, and the exit code is 1.
+- Only current versions are looked at. Without `--package`, all declared packages are.
+- GitHub renames assets with characters such as spaces, which then never match; keep file names plain.
+
 ## npm
 
 `publish` runs `npm publish` for each public package whose version npm lacks, dependencies first. Authentication
@@ -33,7 +59,7 @@ get it, as for a maintenance release. It must not read as a version range, such 
 
 ## GitHub Actions
 
-The commands add JSON lists to the step outputs:
+The commands add JSON values to the step outputs:
 
 | Output | Written by | Content |
 |---|---|---|
@@ -41,5 +67,16 @@ The commands add JSON lists to the step outputs:
 | `versioned` | `version`, `release` | Tags of the new versions |
 | `released` | `github-release`, `release` | Tags of the created GitHub releases |
 | `published` | `publish`, `release` | `name@version` of the published packages |
+| `assets` | `plan --json` | Tag by package name, for the releases lacking declared assets |
 
-`plan --json` also lists `pendingPublish`, the versions of `HEAD` that npm still lacks.
+`plan --json` also lists `pendingPublish`, the versions of `HEAD` that npm still lacks, and `missingAssets`.
+
+A job building assets can check out the tag of its package:
+
+```yaml
+if: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+# ...
+  - uses: actions/checkout@v7
+    with:
+      ref: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+```

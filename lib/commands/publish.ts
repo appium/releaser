@@ -2,7 +2,7 @@ import type {ReleaserConfig} from '../config/index.js';
 import {WorkingTree} from '../files/index.js';
 import {GitRepository} from '../git/index.js';
 import {listPublishedVersions, publishPackage, waitForPublishedVersion} from '../npm/index.js';
-import {detectChange, type Plan} from '../planning/index.js';
+import type {Plan} from '../planning/index.js';
 import {
   assertDistTag,
   blockPrereleases,
@@ -14,7 +14,7 @@ import {
 } from '../publishing/index.js';
 import {parseTagName} from '../versions/index.js';
 import {readWorkspaces, type Workspace} from '../workspaces/index.js';
-import {createHistory} from './history.js';
+import {createChangeCheck} from './history.js';
 
 /** What to publish, and how. */
 export interface PublishOptions {
@@ -69,10 +69,7 @@ async function readQueue({
     publish: (dir, distTag) => tree.lendLicense(dir, () => publishPackage(root, dir, distTag)),
     waitForVersion: (name, version) => waitForPublishedVersion(root, name, version),
   };
-  const history = createHistory(repository, 'HEAD', config);
-  // Not by commits in `skipIfOnlyCommits` alone: they never cause a release, so it would stay blocked.
-  const hasChangedSince = async (dir: string, tag: string) =>
-    (await detectChange(history, config, {dir, since: tag})) === 'changed';
-  const queue = await findUnpublished({workspaces, tags, registry, history: {hasChangedSince}});
+  const history = {hasChangedSince: createChangeCheck(repository, config)};
+  const queue = await findUnpublished({workspaces, tags, registry, history});
   return {workspaces, registry, queue};
 }

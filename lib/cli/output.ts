@@ -1,6 +1,6 @@
 import type {ReleaseResult, VersionResult} from '../commands/index.js';
 import type {PublishReport} from '../publishing/index.js';
-import type {ReleasesReport} from '../releases/index.js';
+import type {AssetsReport, ReleasesReport} from '../releases/index.js';
 import {renderText} from '../report/index.js';
 
 const OUTCOME_NOTES: Record<VersionResult['outcome'], string> = {
@@ -33,6 +33,15 @@ export function describePublish({published, failed, untagged}: PublishReport, dr
     ...(published.length ? [title, ...published.map((spec) => ` - ${spec}`)] : [nothing]),
     ...failed.map(({spec, reason}) => `Failed to publish ${spec}: ${reason}`),
     ...untagged.map((spec) => `Left out ${spec}: it has no tag, so it is not released yet`),
+  ].join('\n');
+}
+
+export function describeUpload({uploaded, failed}: AssetsReport, dryRun?: boolean): string {
+  const title = dryRun ? 'Assets to upload:' : 'Uploaded:';
+  const nothing = dryRun ? 'No assets to upload.' : 'No assets were uploaded.';
+  return [
+    ...(uploaded.length ? [title, ...uploaded.map(({tag, file}) => ` - ${tag}: ${file}`)] : [nothing]),
+    ...failed.map(({spec, reason}) => `Failed for ${spec}: ${reason}`),
   ].join('\n');
 }
 

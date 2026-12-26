@@ -237,7 +237,7 @@ describe('release', function () {
     assert.deepEqual(JSON.parse(printed()).published, ['z@1.1.0', 'b@1.0.1']);
 
     const outputs = (await readFile(file, 'utf8')).trim().split('\n');
-    assert.deepEqual(outputs.slice(-2), ['packages=["z","b"]', 'published=["z@1.1.0","b@1.0.1"]']);
+    assert.deepEqual(outputs.slice(-3), ['packages=["z","b"]', 'assets={}', 'published=["z@1.1.0","b@1.0.1"]']);
     assert.equal(outputs[0], 'versioned=["b@1.0.1","z@1.1.0"]');
   });
 });

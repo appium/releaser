@@ -18,6 +18,8 @@ export interface ReleaserConfig {
   skipIfOnlyCommits: string[];
   /** Globs of branches that may be released from; any if empty. */
   allowBranches: string[];
+  /** Globs of the files each package's GitHub release should carry, by package name. */
+  assets: Record<string, string[]>;
   changelogTypes?: CommitType[];
 }
 
@@ -91,10 +93,11 @@ function readRaw(raw: unknown): {config: ReleaserConfig; from: number} {
     ignoreChanges = [],
     skipIfOnlyCommits = [],
     allowBranches = [],
+    assets = {},
     changelogTypes,
   } = config as Partial<ReleaserConfig> & Pick<ReleaserConfig, 'schemaRev'>;
   const types = changelogTypes && {changelogTypes};
-  return {config: {schemaRev, ignoreChanges, skipIfOnlyCommits, allowBranches, ...types}, from};
+  return {config: {schemaRev, ignoreChanges, skipIfOnlyCommits, allowBranches, assets, ...types}, from};
 }
 
 async function readConfigFile(root: string, file?: string): Promise<{configPath: string; text: string} | undefined> {

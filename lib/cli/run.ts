@@ -10,16 +10,18 @@ const USAGE = `Usage: appium-releaser <command> [options]
   version            write versions and changelogs, commit, tag and push
   github-release     create the GitHub releases missing for the current versions
   publish            publish the current versions that npm lacks
+  upload-assets      upload the declared files that GitHub releases lack
   release            version, github-release and publish
   migrate            rewrite an outdated config file in the current format
 
   --preid <id>       release changed packages as prereleases
   --graduate         release prerelease packages as stable
+  --package <name>   upload-assets: only for this package
   --tag <name>       publish, release: npm dist-tag, \`latest\` if unset
   --json             machine-readable output
   --markdown         plan: pull request summary
   --dry-run          version, release: write the files without committing
-                     publish, github-release: only report what is missing
+                     publish, github-release, upload-assets: only report what is missing
                      migrate: print the new config without writing it
   --config <file>    defaults to releaser.config.json in the repo root
   --cwd <dir>        repository to work on
@@ -31,6 +33,7 @@ const COMMAND_OPTIONS = {
   version: ['preid', 'graduate', 'json', 'dry-run'],
   'github-release': ['json', 'dry-run'],
   publish: ['tag', 'json', 'dry-run'],
+  'upload-assets': ['package', 'json', 'dry-run'],
   release: ['preid', 'graduate', 'tag', 'json', 'dry-run'],
   migrate: ['dry-run'],
 };
@@ -60,8 +63,8 @@ async function execute(args: string[]): Promise<Outcome> {
     return {output: await migrate(cwd, configFile, values['dry-run'])};
   }
   const project = await openProject(cwd, configFile);
-  const {preid, graduate, tag: distTag, 'dry-run': dryRun, json, markdown} = values;
-  return HANDLERS[command]({...project, preid, graduate, distTag, dryRun, json, markdown});
+  const {preid, graduate, tag: distTag, package: packageName, 'dry-run': dryRun, json, markdown} = values;
+  return HANDLERS[command]({...project, preid, graduate, distTag, packageName, dryRun, json, markdown});
 }
 
 /** The command and options of `args`; no command means that help was asked for. */
@@ -76,6 +79,7 @@ function parseCommand(args: string[]) {
       preid: {type: 'string'},
       graduate: {type: 'boolean'},
       tag: {type: 'string'},
+      package: {type: 'string'},
       config: {type: 'string'},
       cwd: {type: 'string'},
       help: {type: 'boolean', short: 'h'},

@@ -31,7 +31,7 @@ model {
       metadata { paths 'lib/publishing/**' }
     }
     releases = component 'releases' {
-      description 'Pure: missing GitHub releases and their notes, through the ReleaseHost and ChangelogSource ports that it declares'
+      description 'Pure: missing GitHub releases, their notes and assets, through the release host, changelog, file and history ports that it declares'
       metadata { paths 'lib/releases/**' }
     }
     report = component 'report' {
@@ -63,7 +63,7 @@ model {
       metadata { paths 'lib/github/**' }
     }
     files = component 'files' {
-      description 'Adapter: reads and writes the working tree and the output file of a CI step'
+      description 'Adapter: reads, searches and writes the working tree and the output file of a CI step'
       metadata { paths 'lib/files/**' }
     }
     exec = component 'exec' {

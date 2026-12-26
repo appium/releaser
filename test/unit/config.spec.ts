@@ -7,7 +7,13 @@ import {afterEach, beforeEach, describe, it} from 'node:test';
 import {CONFIG_FILE, CURRENT_SCHEMA_REV, loadConfig, migrateConfigFile, parseConfig} from '../../lib/config/index.js';
 import {migrateConfig} from '../../lib/config/migrations.js';
 
-const DEFAULTS = {schemaRev: CURRENT_SCHEMA_REV, ignoreChanges: [], skipIfOnlyCommits: [], allowBranches: []};
+const DEFAULTS = {
+  schemaRev: CURRENT_SCHEMA_REV,
+  ignoreChanges: [],
+  skipIfOnlyCommits: [],
+  allowBranches: [],
+  assets: {},
+};
 const SCHEMA_FILE = new URL('../../../schema/releaser.config.schema.json', import.meta.url);
 
 describe('config', function () {
@@ -23,6 +29,7 @@ describe('config', function () {
       ignoreChanges: ['**/*.md'],
       skipIfOnlyCommits: ['chore(deps-dev)'],
       allowBranches: ['main'],
+      assets: {a: ['out/a-v{version}.apk']},
       changelogTypes: [{type: 'chore', scope: 'deps-dev', section: 'Chores', effect: 'hidden'}],
     };
     assert.deepEqual(parseConfig({$schema: 'x', ...config}), config);
@@ -33,6 +40,11 @@ describe('config', function () {
     assert.deepEqual(parse({allowBranches: undefined, changelogTypes: undefined}), DEFAULTS);
     const changelogTypes = [{type: 'feat', scope: undefined}];
     assert.deepEqual(parse({changelogTypes}).changelogTypes, [{type: 'feat'}]);
+  });
+
+  it('should require files for each package with assets', function () {
+    assert.throws(() => parse({assets: {a: []}}), /assets\/a: /);
+    assert.throws(() => parse({assets: {a: 'x.apk'}}), /assets\/a: .*Expected "array"/);
   });
 
   it('should reject unknown keys', function () {

@@ -2,8 +2,6 @@
 
 Versions and releases the packages of Appium monorepos from [conventional commits](https://conventionalcommits.org).
 
-> Work in progress: release assets (e.g. APKs attached to a GitHub release) are not implemented yet.
-
 ## Usage
 
 ```bash
@@ -30,7 +28,7 @@ A minimal `releaser.config.json` in the repository root (the file is optional):
 ## Documentation
 
 - [Versioning](docs/versioning.md): which packages are released, to what version, and what gets committed
-- [Publishing](docs/publishing.md): GitHub releases, npm, rerunning after a failure, GitHub Actions outputs
+- [Publishing](docs/publishing.md): GitHub releases and their assets, npm, rerunning, GitHub Actions outputs
 - [Configuration](docs/configuration.md): all settings and the config format
 
 ## Development

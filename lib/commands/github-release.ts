@@ -14,11 +14,17 @@ export async function createGithubReleases({
   dryRun?: boolean;
 }): Promise<ReleasesReport> {
   const repository = new GitRepository(root);
+  const state = await readReleaseState(repository);
+  const changelogs = {readChangelog: (dir: string, tag: string) => repository.findFile(tag, `${dir}/CHANGELOG.md`)};
+  return createMissingReleases({...state, changelogs, dryRun});
+}
+
+/** What the releases of `HEAD` are checked against. */
+export async function readReleaseState(repository: GitRepository) {
   const [workspaces, tags, url] = await Promise.all([
     readWorkspaces(repository.snapshot('HEAD')),
     repository.listTags(),
     repository.getRemoteUrl('origin'),
   ]);
-  const changelogs = {readChangelog: (dir: string, tag: string) => repository.findFile(tag, `${dir}/CHANGELOG.md`)};
-  return createMissingReleases({workspaces, tags, changelogs, host: new GitHubReleases(root, url), dryRun});
+  return {workspaces, tags, host: new GitHubReleases(repository.root, url)};
 }

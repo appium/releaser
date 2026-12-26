@@ -1,4 +1,4 @@
-import {copyFile, mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises';
+import {copyFile, glob, mkdir, readdir, readFile, rm, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
 const LICENSE_FILE = /^licen[cs]e(\..+)?$/i;
@@ -28,6 +28,17 @@ export class WorkingTree {
     const target = path.join(this.root, file);
     await mkdir(path.dirname(target), {recursive: true});
     await writeFile(target, content);
+  }
+
+  /** The files matching `pattern`, relative to the root. */
+  async findFiles(pattern: string): Promise<string[]> {
+    const files: string[] = [];
+    for await (const file of glob(pattern, {cwd: this.root})) {
+      if ((await stat(path.resolve(this.root, file))).isFile()) {
+        files.push(file);
+      }
+    }
+    return files.toSorted();
   }
 
   /** Runs `run` with the root license copied into `dir`, if that has none, as lerna does to publish. */

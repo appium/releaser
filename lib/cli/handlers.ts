@@ -1,15 +1,17 @@
 import {
   createGithubReleases,
+  findReleaseAssets,
   planRelease,
   previewPublishes,
   type Project,
   publishPackages,
   releasePackages,
+  uploadAssets,
   versionRelease,
   writeStepOutputs,
 } from '../commands/index.js';
 import {renderMarkdown, renderText} from '../report/index.js';
-import {describeGithubReleases, describePublish, describeRelease, describeVersion} from './output.js';
+import {describeGithubReleases, describePublish, describeRelease, describeUpload, describeVersion} from './output.js';
 
 /** What a command prints, and whether all of it worked. */
 export interface Outcome {
@@ -22,6 +24,7 @@ export interface Invocation extends Project {
   preid?: string;
   graduate?: boolean;
   distTag?: string;
+  packageName?: string;
   dryRun?: boolean;
   json?: boolean;
   markdown?: boolean;
@@ -33,6 +36,7 @@ export const HANDLERS = {
   version: runVersion,
   'github-release': runGithubRelease,
   publish: runPublish,
+  'upload-assets': runUploadAssets,
   release: runRelease,
 };
 
@@ -41,10 +45,12 @@ async function runPlan(invocation: Invocation): Promise<Outcome> {
   if (!invocation.json) {
     return {output: invocation.markdown ? renderMarkdown(plan) : renderText(plan)};
   }
-  // Only asked for here, as it needs the registry.
+  // Only asked for here, as they need the registry and GitHub.
   const {pendingPublish, packages} = await previewPublishes(invocation, plan);
-  await writeStepOutputs({packages});
-  return {output: formatJson({...plan, pendingPublish})};
+  const missingAssets = await findReleaseAssets(invocation);
+  const assets = Object.fromEntries(missingAssets.map(({name, tag}) => [name, tag]));
+  await writeStepOutputs({packages, assets});
+  return {output: formatJson({...plan, pendingPublish, missingAssets})};
 }
 
 async function runVersion(invocation: Invocation): Promise<Outcome> {
@@ -72,6 +78,13 @@ async function runPublish(invocation: Invocation): Promise<Outcome> {
     await writeStepOutputs({published: result.published});
   }
   return {output: json ? formatJson(result) : describePublish(result, dryRun), failed: result.failed.length > 0};
+}
+
+async function runUploadAssets(invocation: Invocation): Promise<Outcome> {
+  const {dryRun, json} = invocation;
+  const result = await uploadAssets(invocation);
+  const output = json ? formatJson(result) : describeUpload(result, dryRun);
+  return {output, failed: result.failed.length > 0};
 }
 
 async function runRelease(invocation: Invocation): Promise<Outcome> {
