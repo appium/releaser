@@ -14,12 +14,19 @@ permissions:
   contents: read
 
 jobs:
+  node_matrix:
+    uses: appium/appium-workflows/.github/workflows/node-lts-matrix.yml@main
+
   test:
+    needs:
+    - node_matrix
     strategy:
       fail-fast: false
       matrix:
-        # The LTS lines that `engines` allows
-        node-version: [24, 26]
+        node-version: ${{ fromJSON(needs.node_matrix.outputs.versions) }}
+        # `engines` requires Node >=24
+        exclude:
+        - node-version: '22'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
