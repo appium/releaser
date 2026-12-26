@@ -25,6 +25,7 @@
   "files": [
     "bin",
     "build/lib",
+    "docs",
     "lib",
     "schema",
     "CHANGELOG.md"

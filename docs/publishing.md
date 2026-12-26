@@ -1,0 +1,34 @@
+# Publishing
+
+`release` runs `version` (see [Versioning](versioning.md)), `github-release` and `publish` in that order. The last
+two look at the current version of each package at `HEAD`, so running them again picks up what an earlier run left
+out.
+
+## GitHub releases
+
+`github-release` creates a release for each `name@version` tag that has none on the `origin` repository, private
+packages included, with that version's `CHANGELOG.md` section as its notes. It needs the
+[`gh`](https://cli.github.com) CLI and a `GH_TOKEN`. Only current versions are looked at.
+
+## npm
+
+`publish` runs `npm publish` for each public package whose version npm lacks, dependencies first. Authentication
+and provenance are npm's, e.g. trusted publishing. `--tag <name>` sets the dist-tag, which prereleases need.
+
+- A package is not published if it has changed since the tag of its version, and is left out if it has no tag yet.
+- If a package fails, its dependents are not published, the others are, and the exit code is 1.
+- A version that npm has accepted but not served yet is waited for, for up to 10 minutes.
+- A rejection by Sigstore's transparency log is retried.
+
+## GitHub Actions
+
+The commands add JSON lists to the step outputs:
+
+| Output | Written by | Content |
+|---|---|---|
+| `packages` | `plan --json` | Names of the packages a release would publish |
+| `versioned` | `version`, `release` | Tags of the new versions |
+| `released` | `github-release`, `release` | Tags of the created GitHub releases |
+| `published` | `publish`, `release` | `name@version` of the published packages |
+
+`plan --json` also lists `pendingPublish`, the versions of `HEAD` that npm still lacks.

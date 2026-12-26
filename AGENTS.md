@@ -9,6 +9,10 @@ finishing. `npm run replay -- <repo>` compares plans with the release history of
 changing what gets released or to what version. With `--apply` it also compares the files `version` writes, using
 the `node_modules` of that checkout for its scripts.
 
+## Documentation
+
+Keep `README.md` to what is needed to start using the tool; details go into `docs/`.
+
 ## Architecture
 
 `architecture/*.c4` is the source of truth for the component boundaries of `lib/`
