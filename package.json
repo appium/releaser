@@ -17,10 +17,10 @@
   "author": "https://github.com/appium",
   "repository": {
     "type": "git",
-    "url": "https://github.com/appium/releaser.git"
+    "url": "git+https://github.com/appium/releaser.git"
   },
   "bin": {
-    "appium-releaser": "./bin/appium-releaser.js"
+    "appium-releaser": "bin/appium-releaser.js"
   },
   "files": [
     "bin",
