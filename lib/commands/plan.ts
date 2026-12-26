@@ -1,8 +1,8 @@
 import type {ReleaserConfig} from '../config/index.js';
-import {recommendBump} from '../conventions/index.js';
 import {GitRepository} from '../git/index.js';
-import {createPlan, type Plan, type ReleaseHistory} from '../planning/index.js';
+import {createPlan, type Plan} from '../planning/index.js';
 import {readWorkspaces} from '../workspaces/index.js';
+import {createHistory} from './history.js';
 
 /** What to plan a release of, and how. */
 export interface PlanReleaseOptions {
@@ -38,13 +38,4 @@ async function buildPlan(options: PlanReleaseOptions, allowExistingTags: boolean
   ]);
   const history = createHistory(repository, ref, config);
   return createPlan({workspaces, tags, allTags, history, rules: config, preid, graduate, allowExistingTags});
-}
-
-/** Serves the planner's history port from git and the commit conventions. */
-function createHistory(repository: GitRepository, ref: string, {changelogTypes}: ReleaserConfig): ReleaseHistory {
-  return {
-    listChangedFiles: ({dir, since, ignore}) => repository.listChangedFiles({dir, ignore, from: since, to: ref}),
-    listCommitSubjects: ({dir, since, ignore}) => repository.listCommitSubjects({dir, ignore, from: since, to: ref}),
-    recommendBump: ({dir, since}) => recommendBump({root: repository.root, dir, from: since, to: ref}, changelogTypes),
-  };
 }

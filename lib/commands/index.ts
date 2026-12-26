@@ -1,6 +1,11 @@
+export {createGithubReleases} from './github-release.js';
 export {planPastRelease, planRelease} from './plan.js';
 export type {PlanReleaseOptions} from './plan.js';
 export {migrateProjectConfig, openProject} from './project.js';
 export type {Project} from './project.js';
+export {findPendingPublishes, publishPackages} from './publish.js';
+export type {PublishOptions} from './publish.js';
+export {releasePackages} from './release.js';
+export type {ReleaseOptions, ReleaseResult} from './release.js';
 export {versionRelease} from './version.js';
 export type {VersionReleaseOptions, VersionResult} from './version.js';

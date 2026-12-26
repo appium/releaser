@@ -26,6 +26,14 @@ model {
       description 'Pure: writes versions, ranges and changelogs of a release and orders its scripts, through the ReleaseFiles and ReleaseScripts ports that it declares'
       metadata { paths 'lib/apply/**' }
     }
+    publishing = component 'publishing' {
+      description 'Pure: what the npm registry lacks, the tag guard, publish order and retries, through the PublishRegistry and PublishHistory ports that it declares'
+      metadata { paths 'lib/publishing/**' }
+    }
+    releases = component 'releases' {
+      description 'Pure: missing GitHub releases and their notes, through the ReleaseHost and ChangelogSource ports that it declares'
+      metadata { paths 'lib/releases/**' }
+    }
     report = component 'report' {
       description 'Pure: renders a plan as console text or markdown'
       metadata { paths 'lib/report/**' }
@@ -50,6 +58,10 @@ model {
       description 'Adapter: the only code that runs npm and package scripts'
       metadata { paths 'lib/npm/**' }
     }
+    github = component 'github' {
+      description 'Adapter: the only code that runs the gh CLI'
+      metadata { paths 'lib/github/**' }
+    }
     files = component 'files' {
       description 'Adapter: reads and writes the working tree'
       metadata { paths 'lib/files/**' }
@@ -63,25 +75,38 @@ model {
   releaser.api -> releaser.commands
   releaser.api -> releaser.config
   releaser.api -> releaser.planning
+  releaser.api -> releaser.publishing
+  releaser.api -> releaser.releases
   releaser.api -> releaser.report
   releaser.api -> releaser.versions
   releaser.cli -> releaser.commands
+  releaser.cli -> releaser.publishing
+  releaser.cli -> releaser.releases
   releaser.cli -> releaser.report
   releaser.apply -> releaser.planning
+  releaser.apply -> releaser.workspaces
   releaser.commands -> releaser.apply
   releaser.commands -> releaser.config
   releaser.commands -> releaser.conventions
   releaser.commands -> releaser.files
   releaser.commands -> releaser.git
+  releaser.commands -> releaser.github
   releaser.commands -> releaser.npm
   releaser.commands -> releaser.planning
+  releaser.commands -> releaser.publishing
+  releaser.commands -> releaser.releases
   releaser.commands -> releaser.versions
   releaser.commands -> releaser.workspaces
   releaser.config -> releaser.versions
   releaser.conventions -> releaser.versions
   releaser.git -> releaser.exec
+  releaser.github -> releaser.exec
   releaser.npm -> releaser.exec
   releaser.planning -> releaser.versions
   releaser.planning -> releaser.workspaces
+  releaser.publishing -> releaser.versions
+  releaser.publishing -> releaser.workspaces
+  releaser.releases -> releaser.versions
+  releaser.releases -> releaser.workspaces
   releaser.report -> releaser.planning
 }

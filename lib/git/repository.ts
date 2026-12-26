@@ -25,6 +25,16 @@ export class GitRepository {
     return (await this.run('rev-parse', '--is-shallow-repository')).trim() === 'true';
   }
 
+  async getRemoteUrl(remote: string): Promise<string> {
+    return (await this.run('remote', 'get-url', remote)).trim();
+  }
+
+  /** Unset if `ref` has no such file. */
+  async findFile(ref: string, file: string): Promise<string | undefined> {
+    const found = await this.listLines('ls-tree', '--name-only', ref, '--', file);
+    return found.length ? this.run('show', `${ref}:${file}`) : undefined;
+  }
+
   /** The files of `ref`, without checking it out. */
   snapshot(ref: string): {listFiles(): Promise<string[]>; readFile(file: string): Promise<string>} {
     return {

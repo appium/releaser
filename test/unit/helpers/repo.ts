@@ -5,6 +5,8 @@ import path from 'node:path';
 import {promisify} from 'node:util';
 
 const execFileAsync = promisify(execFile);
+// In CI, commands under test would write to the outputs of the test job.
+delete process.env.GITHUB_OUTPUT;
 // Keeps the developer's git settings, such as commit signing, out of the fixtures and the code under test.
 Object.assign(process.env, {
   GIT_CONFIG_GLOBAL: '/dev/null',

@@ -2,7 +2,7 @@
 
 Versions and releases the packages of Appium monorepos from [conventional commits](https://conventionalcommits.org).
 
-> Work in progress: `plan`, `version` and `migrate` exist. Publishing to npm and GitHub releases are not implemented yet.
+> Work in progress: release assets (e.g. APKs attached to a GitHub release) are not implemented yet.
 
 ## Usage
 
@@ -10,13 +10,17 @@ Versions and releases the packages of Appium monorepos from [conventional commit
 npx @appium/releaser plan             # what a release of HEAD would publish
 npx @appium/releaser plan --markdown  # pull request summary
 npx @appium/releaser plan --json
-npx @appium/releaser version --dry-run  # write the release files, commit nothing
-npx @appium/releaser version            # release: commit, tag and push
+npx @appium/releaser release --dry-run  # write the release files, commit and publish nothing
+npx @appium/releaser release            # version, create GitHub releases, publish to npm
+npx @appium/releaser version            # only commit, tag and push
+npx @appium/releaser github-release     # only create missing GitHub releases
+npx @appium/releaser publish            # only publish what npm lacks
 npx @appium/releaser migrate            # bring an outdated config file up to date
 ```
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
-Run `npx @appium/releaser --help` for all options. The clone needs the full history and tags, and Git 2.36+.
+`--tag <name>` sets the npm dist-tag, which prereleases need. Run `npx @appium/releaser --help` for all options.
+The clone needs the full history and tags, and Git 2.36+.
 
 A package is released if its files changed since its own last `name@version` tag, or if a local dependency of it is
 released. A `peerDependencies` entry counts only with the `workspace:` protocol. The bump level comes from the
@@ -38,6 +42,32 @@ to `origin` atomically.
 - `preversion`, `version` and `postversion` scripts of the root and of released packages run as with `lerna`.
   Each runs alone, without the `pre`/`post` chaining of `npm run`. Files they `git add` are committed.
 - `--dry-run` works on any commit and leaves the written files for inspection.
+
+## Publishing
+
+Both commands look at the current version of each package at `HEAD`, so running them again picks up what an earlier
+run left out. `release` runs `version`, `github-release` and `publish` in that order.
+
+- `github-release` creates a release for each `name@version` tag that has none on the `origin` repository, private
+  packages included, with that version's `CHANGELOG.md` section as its notes. It needs the
+  [`gh`](https://cli.github.com) CLI and a `GH_TOKEN`.
+- `publish` runs `npm publish` for each public package whose version npm lacks, dependencies first. Authentication
+  and provenance are npm's, e.g. trusted publishing.
+- A package is not published if it has changed since the tag of its version, and is left out if it has no tag yet.
+- If a package fails, its dependents are not published, the others are, and the exit code is 1.
+- A version that npm has accepted but not served yet is waited for, for up to 10 minutes. A rejection by Sigstore's
+  transparency log is retried.
+
+In GitHub Actions, the commands add JSON lists to the step outputs:
+
+| Output | Written by | Content |
+|---|---|---|
+| `packages` | `plan --json` | Names of the packages a release would publish |
+| `versioned` | `version`, `release` | Tags of the new versions |
+| `released` | `github-release`, `release` | Tags of the created GitHub releases |
+| `published` | `publish`, `release` | `name@version` of the published packages |
+
+`plan --json` also lists `pendingPublish`, the versions of `HEAD` that npm still lacks.
 
 ## Configuration
 

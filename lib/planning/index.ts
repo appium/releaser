@@ -1,3 +1,4 @@
+export {detectChange} from './changes.js';
 export {createPlan} from './planner.js';
 export type {
   HistoryQuery,

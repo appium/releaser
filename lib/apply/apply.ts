@@ -1,7 +1,7 @@
 import type {PlannedRelease} from '../planning/index.js';
+import {sortByDependencies} from '../workspaces/index.js';
 import {prependEntry} from './changelog.js';
 import {updateManifest} from './manifest.js';
-import {sortByDependencies} from './order.js';
 import type {ApplyInput, ReleaseScripts} from './types.js';
 
 /**
@@ -13,7 +13,7 @@ export async function applyReleases({releases, files, scripts, renderEntry}: App
   const written: string[] = [];
   await scripts.runScript('.', 'preversion');
   // One at a time, dependencies first, as the scripts of a package may rely on them.
-  for (const release of sortByDependencies(releases)) {
+  for (const release of sortReleases(releases)) {
     const {name, dir, to, dependencies} = release;
     await scripts.runScript(dir, 'preversion');
     const manifestFile = `${dir}/package.json`;
@@ -36,8 +36,12 @@ export async function applyReleases({releases, files, scripts, renderEntry}: App
 
 /** Runs the `postversion` scripts, in the order of the others; meant for after committing and tagging. */
 export async function runPostversionScripts(releases: PlannedRelease[], scripts: ReleaseScripts): Promise<void> {
-  for (const {dir} of sortByDependencies(releases)) {
+  for (const {dir} of sortReleases(releases)) {
     await scripts.runScript(dir, 'postversion');
   }
   await scripts.runScript('.', 'postversion');
+}
+
+function sortReleases(releases: PlannedRelease[]): PlannedRelease[] {
+  return sortByDependencies(releases, ({dependencies}) => dependencies);
 }

@@ -16,8 +16,8 @@ the `node_modules` of that checkout for its scripts.
 
 | Kind | Components | Rule |
 |---|---|---|
-| Adapters | `git`, `npm`, `files`, `conventions`, `config`, `exec` | The only code that does I/O or wraps third-party release libraries |
-| Domains | `versions`, `workspaces`, `planning`, `apply`, `report` | Pure; declare what they need as ports, e.g. `ReleaseHistory` or `ReleaseFiles` |
+| Adapters | `git`, `npm`, `github`, `files`, `conventions`, `config`, `exec` | The only code that does I/O or wraps third-party release libraries |
+| Domains | `versions`, `workspaces`, `planning`, `apply`, `publishing`, `releases`, `report` | Pure; declare what they need as ports, e.g. `ReleaseHistory` or `ReleaseFiles` |
 | Orchestration | `commands` | The only place that connects adapters to domains |
 | Entry points | `cli`, `api` | Parse input and print; no release logic |
 
@@ -28,6 +28,7 @@ the `node_modules` of that checkout for its scripts.
   why in the PR description.
 - Test a domain through its `index.ts`, with fakes for its ports. Real git repositories belong in adapter,
   `commands` and `cli` tests.
+- Tests never reach npm or GitHub: use `FakeRegistry` and `FakeGh` from `test/unit/helpers`.
 
 ## Constraints
 

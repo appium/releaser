@@ -1,7 +1,14 @@
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 
-import {runVisibly} from '../exec/index.js';
+import {waitForCondition} from 'asyncbox';
+
+import {captureOutput, runVisibly} from '../exec/index.js';
+
+// Goes into a shell command line, unlike package names, which the workspaces validate.
+const DIST_TAG = /^[a-z][\w.-]*$/i;
+// npm processes publishes asynchronously, so an accepted version can take minutes to show up.
+const APPEARANCE = {waitMs: 10 * 60_000, intervalMs: 15_000};
 
 /**
  * Runs a manifest script of the package in `dir`, if it has one. Unlike `npm run`, this leaves out
@@ -39,4 +46,55 @@ export function updateLockfile(root: string): Promise<void> {
     cwd: root,
     shell: true,
   });
+}
+
+/** The versions the registry serves; none for a package it does not know. */
+export async function listPublishedVersions(root: string, name: string): Promise<string[]> {
+  try {
+    // Through a shell, as for the lockfile.
+    const command = `npm view ${name} versions --json --prefer-online`;
+    const stdout = await captureOutput(command, [], root, {shell: true});
+    // A single version comes as a string.
+    return stdout.trim() ? [JSON.parse(stdout) as string | string[]].flat() : [];
+  } catch (err) {
+    const {stdout, stderr} = err as {stdout?: string; stderr?: string};
+    if (`${stdout}${stderr}`.includes('E404')) {
+      return [];
+    }
+    throw err;
+  }
+}
+
+/**
+ * Publishes the package in `dir`. `exists` means npm has the version already, or is processing it;
+ * `conflict` that Sigstore's transparency log refused the provenance, which a new attempt gets past.
+ */
+export async function publishPackage(
+  root: string,
+  dir: string,
+  distTag?: string,
+): Promise<'published' | 'exists' | 'conflict'> {
+  if (distTag !== undefined && !DIST_TAG.test(distTag)) {
+    throw new Error(`Invalid dist-tag: ${JSON.stringify(distTag)}`);
+  }
+  const command = distTag ? `npm publish --tag ${distTag}` : 'npm publish';
+  try {
+    await runVisibly(command, [], {cwd: path.join(root, dir), shell: true, capture: true});
+    return 'published';
+  } catch (err) {
+    const output = (err as {output?: string}).output ?? '';
+    if (/previously published|previously staged version/i.test(output)) {
+      return 'exists';
+    }
+    if (output.includes('TLOG_CREATE_ENTRY_ERROR')) {
+      return 'conflict';
+    }
+    throw err;
+  }
+}
+
+/** Resolves once the registry serves the version. */
+export async function waitForPublishedVersion(root: string, name: string, version: string): Promise<void> {
+  const isServed = async () => (await listPublishedVersions(root, name)).includes(version);
+  await waitForCondition(isServed, {...APPEARANCE, error: `${name}@${version} did not appear on the registry`});
 }

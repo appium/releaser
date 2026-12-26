@@ -1,20 +1,41 @@
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 
-import {migrateProjectConfig, openProject, planRelease, versionRelease, type VersionResult} from '../commands/index.js';
+import {
+  createGithubReleases,
+  findPendingPublishes,
+  migrateProjectConfig,
+  openProject,
+  planRelease,
+  publishPackages,
+  releasePackages,
+  versionRelease,
+} from '../commands/index.js';
 import {renderMarkdown, renderText} from '../report/index.js';
+import {
+  describeGithubReleases,
+  describePublish,
+  describeRelease,
+  describeVersion,
+  writeGithubOutput,
+} from './output.js';
 
 const USAGE = `Usage: appium-releaser <command> [options]
 
   plan               show what a release of HEAD would publish; writes nothing
   version            write versions and changelogs, commit, tag and push
+  github-release     create the GitHub releases missing for the current versions
+  publish            publish the current versions that npm lacks
+  release            version, github-release and publish
   migrate            rewrite an outdated config file in the current format
 
   --preid <id>       release changed packages as prereleases
   --graduate         release prerelease packages as stable
+  --tag <name>       publish, release: npm dist-tag, \`latest\` if unset
   --json             machine-readable output
   --markdown         plan: pull request summary
-  --dry-run          version: write the files without committing
+  --dry-run          version, release: write the files without committing
+                     publish, github-release: only report what is missing
                      migrate: print the new config without writing it
   --config <file>    defaults to releaser.config.json in the repo root
   --cwd <dir>        repository to work on
@@ -24,29 +45,32 @@ const USAGE = `Usage: appium-releaser <command> [options]
 const COMMAND_OPTIONS = {
   plan: ['preid', 'graduate', 'json', 'markdown'],
   version: ['preid', 'graduate', 'json', 'dry-run'],
+  'github-release': ['json', 'dry-run'],
+  publish: ['tag', 'json', 'dry-run'],
+  release: ['preid', 'graduate', 'tag', 'json', 'dry-run'],
   migrate: ['dry-run'],
 };
 
-const OUTCOME_NOTES: Record<VersionResult['outcome'], string> = {
-  released: 'Committed, tagged and pushed.',
-  'dry-run': 'Dry run: the files are written, nothing is committed or pushed.',
-  nothing: '',
-  superseded: 'Nothing released: the remote branch has moved. The run for its new head releases these changes.',
-};
+/** What a command prints, and whether all of it worked. */
+interface Outcome {
+  output: string;
+  failed?: boolean;
+}
 
 /** Runs the CLI and returns its exit code. */
 export async function runCli(args: string[]): Promise<number> {
   try {
-    console.log(await execute(args));
-    return 0;
+    const {output, failed} = await execute(args);
+    console.log(output);
+    return failed ? 1 : 0;
   } catch (err) {
     console.error((err as Error).message);
     return 1;
   }
 }
 
-/** The output of the command that `args` describe. */
-async function execute(args: string[]): Promise<string> {
+/** Runs the command that `args` describe. */
+async function execute(args: string[]): Promise<Outcome> {
   const {values, positionals} = parseArgs({
     args,
     allowPositionals: true,
@@ -56,13 +80,14 @@ async function execute(args: string[]): Promise<string> {
       'dry-run': {type: 'boolean'},
       preid: {type: 'string'},
       graduate: {type: 'boolean'},
+      tag: {type: 'string'},
       config: {type: 'string'},
       cwd: {type: 'string'},
       help: {type: 'boolean', short: 'h'},
     },
   });
   if (values.help) {
-    return USAGE;
+    return {output: USAGE};
   }
   const command = positionals[0] as keyof typeof COMMAND_OPTIONS;
   if (positionals.length !== 1 || !Object.hasOwn(COMMAND_OPTIONS, command)) {
@@ -81,19 +106,57 @@ async function execute(args: string[]): Promise<string> {
   // A relative `--config` means relative to the caller, not to the repo root.
   const configFile = values.config && path.resolve(cwd, values.config);
   if (command === 'migrate') {
-    return migrate(cwd, configFile, values['dry-run']);
+    return {output: await migrate(cwd, configFile, values['dry-run'])};
   }
   const project = await openProject(cwd, configFile);
-  const options = {...project, preid: values.preid, graduate: values.graduate};
-  if (command === 'version') {
-    const result = await versionRelease({...options, dryRun: values['dry-run']});
-    return values.json ? formatJson(result) : describeResult(result);
+  const dryRun = values['dry-run'];
+  const options = {...project, preid: values.preid, graduate: values.graduate, distTag: values.tag, dryRun};
+  const print = (result: unknown, describe: () => string) => (values.json ? formatJson(result) : describe());
+  switch (command) {
+    case 'plan': {
+      const plan = await planRelease(options);
+      if (!values.json) {
+        return {output: values.markdown ? renderMarkdown(plan) : renderText(plan)};
+      }
+      // Only asked for here, as it needs the registry.
+      const pendingPublish = await findPendingPublishes(project);
+      const publicTags = plan.releases.filter((release) => !release.private).map(({tag}) => tag);
+      const packages = [...publicTags, ...pendingPublish].map((spec) => spec.slice(0, spec.lastIndexOf('@')));
+      await writeGithubOutput({packages: [...new Set(packages)]});
+      return {output: formatJson({...plan, pendingPublish})};
+    }
+    case 'version': {
+      const result = await versionRelease(options);
+      if (result.outcome === 'released') {
+        await writeGithubOutput({versioned: result.releases.map(({tag}) => tag)});
+      }
+      return {output: print(result, () => describeVersion(result))};
+    }
+    case 'github-release': {
+      const result = await createGithubReleases(options);
+      if (!dryRun) {
+        await writeGithubOutput({released: result.created});
+      }
+      return {output: print(result, () => describeGithubReleases(result, dryRun)), failed: result.failed.length > 0};
+    }
+    case 'publish': {
+      const result = await publishPackages(options);
+      if (!dryRun) {
+        await writeGithubOutput({published: result.published});
+      }
+      return {output: print(result, () => describePublish(result, dryRun)), failed: result.failed.length > 0};
+    }
+    case 'release': {
+      const result = await releasePackages(options);
+      const {version, github, npm} = result;
+      if (!dryRun) {
+        const versioned = version.outcome === 'released' ? version.releases.map(({tag}) => tag) : [];
+        await writeGithubOutput({versioned, released: github.created, published: npm.published});
+      }
+      const failed = github.failed.length + npm.failed.length > 0;
+      return {output: print(result, () => describeRelease(result)), failed};
+    }
   }
-  const plan = await planRelease(options);
-  if (values.json) {
-    return formatJson(plan);
-  }
-  return values.markdown ? renderMarkdown(plan) : renderText(plan);
 }
 
 async function migrate(cwd: string, configFile?: string, dryRun?: boolean): Promise<string> {
@@ -106,14 +169,6 @@ async function migrate(cwd: string, configFile?: string, dryRun?: boolean): Prom
     return `${file} is up to date (schemaRev ${to}).`;
   }
   return dryRun ? content.trimEnd() : `Migrated ${file} from schemaRev ${from} to ${to}.`;
-}
-
-function describeResult({outcome, ...plan}: VersionResult): string {
-  const note = OUTCOME_NOTES[outcome];
-  if (outcome === 'superseded') {
-    return note;
-  }
-  return note ? `${renderText(plan)}\n${note}` : renderText(plan);
 }
 
 function formatJson(value: unknown): string {

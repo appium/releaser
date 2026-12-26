@@ -34,3 +34,28 @@ function isLocalRange(range: string, version: string): boolean {
   // Like npm, `*` links any local version; semver alone would leave out prereleases.
   return range === '*' || range === '' || /^(workspace|file|link):/.test(range) || semver.satisfies(version, range);
 }
+
+/** `items` ordered so that each one follows its dependencies among them; a cycle is entered where met. */
+export function sortByDependencies<T extends {name: string}>(
+  items: T[],
+  getDependencies: (item: T) => Iterable<string>,
+): T[] {
+  const byName = new Map(items.map((item) => [item.name, item]));
+  const visited = new Set<string>();
+  const sorted: T[] = [];
+  const visit = (item: T) => {
+    if (visited.has(item.name)) {
+      return;
+    }
+    visited.add(item.name);
+    for (const name of getDependencies(item)) {
+      const dependency = byName.get(name);
+      if (dependency) {
+        visit(dependency);
+      }
+    }
+    sorted.push(item);
+  };
+  items.forEach(visit);
+  return sorted;
+}
