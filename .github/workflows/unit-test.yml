@@ -29,12 +29,14 @@ jobs:
         - node-version: '22'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
-    - uses: actions/setup-node@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ matrix.node-version }}
         check-latest: true
-    - uses: SocketDev/action@v1
+    - uses: SocketDev/action@937f824ec476dfd164d4a4d9995751427b0be143 # v1.3.0
       with:
         mode: firewall-free
     - run: sfw npm install --no-package-lock
@@ -47,3 +49,10 @@ jobs:
       name: Check architecture
     - run: npm run test
       name: Run unit tests
+    # An empty cache and no network, so that everything has to come from the package.
+    - run: |
+        npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+        npm install --prefix "$RUNNER_TEMP/packed" --cache "$RUNNER_TEMP/empty-cache" --offline \
+          "$RUNNER_TEMP"/appium-releaser-*.tgz
+        "$RUNNER_TEMP/packed/node_modules/.bin/appium-releaser" --help
+      name: Check that the packed package installs with its dependencies

@@ -11,17 +11,40 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  id-token: write # to enable use of OIDC for trusted publishing and npm provenance
+  contents: read
 
 jobs:
-  release:
+  # Apart from the release, so that the tests run with nothing to push or publish with.
+  test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: lts/*
+        check-latest: true
+    - uses: SocketDev/action@937f824ec476dfd164d4a4d9995751427b0be143 # v1.3.0
+      with:
+        mode: firewall-free
+    - run: sfw npm install --no-package-lock
+      name: Install dependencies and build
+    - run: npm run test
+      name: Run unit tests
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # to enable use of OIDC for trusted publishing and npm provenance
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0 # releases are planned from the history and its tags
-    - uses: actions/setup-node@v7
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: lts/*
         check-latest: true
@@ -33,19 +56,21 @@ jobs:
           exit 1
         fi
       name: Check that the current version is tagged
-    - uses: SocketDev/action@v1
+    - uses: SocketDev/action@937f824ec476dfd164d4a4d9995751427b0be143 # v1.3.0
       with:
         mode: firewall-free
-    - run: sfw npm install --no-package-lock
-      name: Install dependencies and build
-    - run: npm run test
-      name: Run unit tests
+    - run: sfw npm install --no-package-lock --ignore-scripts
+      name: Install dependencies
+    - run: npm run build
+      name: Build
     - run: |
         git config user.name 'github-actions[bot]'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
       name: Set the author of the release commit
-    # The tool releases itself with the code just built.
-    - run: node bin/appium-releaser.js release
+    # The tool releases itself with the code just built. The checkout keeps no token; only this step can push.
+    - run: |
+        gh auth setup-git
+        node bin/appium-releaser.js release
       env:
         GH_TOKEN: ${{ github.token }}
       name: Release
