@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "@appium/releaser configuration",
+  "type": "object",
+  "required": ["schemaRev"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "schemaRev": {
+      "description": "Revision of the config format; `appium-releaser migrate` brings a file up to date",
+      "const": 1
+    },
+    "allowBranches": {
+      "description": "Globs of branches `version` may release from; any branch if empty",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "ignoreChanges": {
+      "description": "Globs of files that do not make a package \"changed\"; a glob without `/` matches by basename",
+      "type": "array",
+      "items": {
+        "description": "Git pathspecs have no negation, braces or extglobs",
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(?!!)(?![\\s\\S]*(\\{|[?*+@!]\\())"
+      }
+    },
+    "skipIfOnlyCommits": {
+      "description": "A package whose commits all start with one of these is not released on its own",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "changelogTypes": {
+      "description": "`types` of conventional-changelog-conventionalcommits",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {"type": "string", "minLength": 1},
+          "scope": {"type": "string"},
+          "section": {"type": "string"},
+          "effect": {"enum": ["bump", "changelog", "hidden"]}
+        }
+      }
+    }
+  }
+}

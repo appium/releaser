@@ -1,7 +1,9 @@
-import {readFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
 import type {CommitType} from '../versions/index.js';
+import {CURRENT_SCHEMA_REV, migrateConfig} from './migrations.js';
+import {assertMatchesSchema} from './validate.js';
 
 /** The config file looked up in the repository root. */
 export const CONFIG_FILE = 'releaser.config.json';
@@ -17,79 +19,104 @@ export interface ReleaserConfig {
   changelogTypes?: CommitType[];
 }
 
-/** Reads the config from `file`, or from the repo root; a missing default file means defaults. */
+/** What migrating the config file did, or would do. */
+export interface ConfigMigration {
+  file: string;
+  /** `schemaRev` of the file before and after; equal if it was up to date. */
+  from: number;
+  to: number;
+  /** The file in the current format. */
+  content: string;
+}
+
+/**
+ * Reads the config from `file`, or from the repo root; a missing default file means defaults. An
+ * outdated file is migrated in memory, with a warning.
+ */
 export async function loadConfig(root: string, file?: string): Promise<ReleaserConfig> {
+  const source = await readConfigFile(root, file);
+  if (!source) {
+    return parseConfig({});
+  }
+  return describeFailure(source.configPath, () => {
+    const {config, from} = readRaw(JSON.parse(source.text));
+    if (from < CURRENT_SCHEMA_REV) {
+      process.emitWarning(
+        `${source.configPath} has schemaRev ${from}, the current one is ${CURRENT_SCHEMA_REV}. ` +
+          'Run `appium-releaser migrate` to update it.',
+        {type: 'ReleaserConfigWarning'},
+      );
+    }
+    return config;
+  });
+}
+
+/** Migrates and validates parsed JSON and applies defaults. */
+export function parseConfig(raw: unknown): ReleaserConfig {
+  return readRaw(raw).config;
+}
+
+/** Rewrites the config file in the current format. Unset if there is no file to migrate. */
+export async function migrateConfigFile(
+  root: string,
+  file?: string,
+  {dryRun = false} = {},
+): Promise<ConfigMigration | undefined> {
+  const source = await readConfigFile(root, file);
+  if (!source) {
+    return undefined;
+  }
+  const {configPath, text} = source;
+  const {config, from} = describeFailure(configPath, () => {
+    const migrated = migrateConfig(assertObject(JSON.parse(text)));
+    assertMatchesSchema(migrated.config);
+    return migrated;
+  });
+  const indent = /^[ \t]+/m.exec(text)?.[0] ?? '  ';
+  const content = from === CURRENT_SCHEMA_REV ? text : `${JSON.stringify(config, null, indent)}\n`;
+  if (content !== text && !dryRun) {
+    await writeFile(configPath, content);
+  }
+  return {file: configPath, from, to: CURRENT_SCHEMA_REV, content};
+}
+
+function readRaw(raw: unknown): {config: ReleaserConfig; from: number} {
+  const {config, from} = migrateConfig(assertObject(raw));
+  assertMatchesSchema(config);
+  const {
+    ignoreChanges = [],
+    skipIfOnlyCommits = [],
+    allowBranches = [],
+    changelogTypes,
+  } = config as Partial<ReleaserConfig>;
+  return {config: {ignoreChanges, skipIfOnlyCommits, allowBranches, changelogTypes}, from};
+}
+
+async function readConfigFile(root: string, file?: string): Promise<{configPath: string; text: string} | undefined> {
   const configPath = path.resolve(root, file ?? CONFIG_FILE);
-  let text: string;
   try {
-    text = await readFile(configPath, 'utf8');
+    return {configPath, text: await readFile(configPath, 'utf8')};
   } catch (err) {
     if (!file && (err as NodeJS.ErrnoException).code === 'ENOENT') {
-      return parseConfig({});
+      return undefined;
     }
     throw err;
   }
+}
+
+/** Runs `read`, naming the file in its errors. */
+function describeFailure<T>(configPath: string, read: () => T): T {
   try {
-    return parseConfig(JSON.parse(text));
+    return read();
   } catch (err) {
     throw new Error(`Invalid config ${configPath}: ${(err as Error).message}`, {cause: err});
   }
 }
 
-/** Validates parsed JSON and applies defaults; throws on unknown keys. */
-export function parseConfig(raw: unknown): ReleaserConfig {
-  if (!isObject(raw)) {
+/** Migrations need an object to work on, so this comes before the schema. */
+function assertObject(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('the config must be an object');
   }
-  const {
-    $schema: _schema,
-    ignoreChanges = [],
-    skipIfOnlyCommits = [],
-    allowBranches = [],
-    changelogTypes,
-    ...rest
-  } = raw;
-  const unknown = Object.keys(rest);
-  if (unknown.length) {
-    throw new Error(`unknown keys: ${unknown.join(', ')}`);
-  }
-  assertStrings('ignoreChanges', ignoreChanges);
-  assertStrings('skipIfOnlyCommits', skipIfOnlyCommits);
-  assertStrings('allowBranches', allowBranches);
-  // Git pathspecs have no negation, braces or extglobs.
-  const unsupported = ignoreChanges.find((glob) => glob.startsWith('!') || /\{|[?*+@!]\(/.test(glob));
-  if (unsupported) {
-    throw new Error(`ignoreChanges does not support negation, braces or extglobs: ${unsupported}`);
-  }
-  if (changelogTypes !== undefined) {
-    assertCommitTypes(changelogTypes);
-  }
-  return {ignoreChanges, skipIfOnlyCommits, allowBranches, changelogTypes};
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function assertStrings(key: string, value: unknown): asserts value is string[] {
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string' && item)) {
-    throw new Error(`${key} must be an array of non-empty strings`);
-  }
-}
-
-function assertCommitTypes(value: unknown): asserts value is CommitType[] {
-  if (!Array.isArray(value) || !value.every((item) => isObject(item) && typeof item.type === 'string')) {
-    throw new Error('changelogTypes must be an array of objects with a "type"');
-  }
-  for (const {type, scope: _scope, section: _section, effect, ...rest} of value as Record<string, unknown>[]) {
-    // The preset ignores unknown keys, so e.g. the old `hidden: true` would silently do nothing.
-    const name = JSON.stringify(type);
-    const unknown = Object.keys(rest);
-    if (unknown.length) {
-      throw new Error(`unknown keys in the ${name} changelog type: ${unknown.join(', ')}`);
-    }
-    if (effect !== undefined && !['bump', 'changelog', 'hidden'].includes(effect as string)) {
-      throw new Error(`the ${name} changelog type has an invalid effect: ${JSON.stringify(effect)}`);
-    }
-  }
+  return value as Record<string, unknown>;
 }

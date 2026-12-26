@@ -1,2 +1,3 @@
-export {CONFIG_FILE, loadConfig, parseConfig} from './config.js';
-export type {ReleaserConfig} from './config.js';
+export {CONFIG_FILE, loadConfig, migrateConfigFile, parseConfig} from './config.js';
+export type {ConfigMigration, ReleaserConfig} from './config.js';
+export {CURRENT_SCHEMA_REV} from './migrations.js';

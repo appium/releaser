@@ -38,6 +38,12 @@ the `node_modules` of that checkout for its scripts.
 - TypeScript and its settings come from `@appium/tsconfig`; do not declare `typescript` here.
 - Node 24+. There is no lockfile.
 
+## Config format
+
+`schema/releaser.config.schema.json` is the only definition of what a config may hold. To change the format in a way
+that old files do not satisfy, append a migration to `lib/config/migrations.ts` and raise `schemaRev` in the schema.
+Never change a released migration. Adding an optional key needs neither.
+
 ## Code style
 
 - Function and method names start with a verb.

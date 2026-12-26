@@ -36,6 +36,16 @@ describe('cli', function () {
     );
   });
 
+  it('should migrate an outdated config', async function (t) {
+    const repo = await TestRepo.create();
+    t.after(() => repo.remove());
+    await repo.writeJson('releaser.config.json', {});
+    const log = t.mock.method(console, 'log', () => {});
+    assert.equal(await runCli(['migrate', '--cwd', repo.root]), 0);
+    assert.match(String(log.mock.calls[0].arguments[0]), /from schemaRev 0 to 1/);
+    assert.match(await repo.read('releaser.config.json'), /"schemaRev": 1/);
+  });
+
   it('should reject options of another command', async function (t) {
     const error = t.mock.method(console, 'error', () => {});
     assert.equal(await runCli(['plan', '--dry-run']), 1);

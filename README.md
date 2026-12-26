@@ -2,7 +2,7 @@
 
 Versions and releases the packages of Appium monorepos from [conventional commits](https://conventionalcommits.org).
 
-> Work in progress: `plan` and `version` exist. Publishing to npm and GitHub releases are not implemented yet.
+> Work in progress: `plan`, `version` and `migrate` exist. Publishing to npm and GitHub releases are not implemented yet.
 
 ## Usage
 
@@ -12,6 +12,7 @@ npx @appium/releaser plan --markdown  # pull request summary
 npx @appium/releaser plan --json
 npx @appium/releaser version --dry-run  # write the release files, commit nothing
 npx @appium/releaser version            # release: commit, tag and push
+npx @appium/releaser migrate            # bring an outdated config file up to date
 ```
 
 `--preid <id>` plans prereleases, `--graduate` turns existing prereleases into stable releases.
@@ -40,10 +41,12 @@ to `origin` atomically.
 
 ## Configuration
 
-`releaser.config.json` in the repository root; every key is optional.
+`releaser.config.json` in the repository root. The file and every key but `schemaRev` are optional.
 
 ```json
 {
+  "$schema": "./node_modules/@appium/releaser/schema/releaser.config.schema.json",
+  "schemaRev": 1,
   "allowBranches": ["main"],
   "ignoreChanges": ["**/test/**", "**/*.md"],
   "skipIfOnlyCommits": ["chore(deps-dev)"],
@@ -56,10 +59,15 @@ to `origin` atomically.
 
 | Key | Meaning |
 |---|---|
+| `schemaRev` | Revision of the config format |
 | `allowBranches` | Globs of branches `version` may release from; any branch if unset |
 | `ignoreChanges` | Globs of files that do not make a package "changed". A glob without `/` matches by basename |
 | `skipIfOnlyCommits` | A package whose commits all start with one of these is not released on its own |
 | `changelogTypes` | `types` of [`conventional-changelog-conventionalcommits`](https://www.npmjs.com/package/conventional-changelog-conventionalcommits) |
+
+The file is checked against [the schema](schema/releaser.config.schema.json) on every run. A file in an older
+format, including one without `schemaRev`, still works: it is migrated in memory, with a warning. `migrate`
+rewrites it (`--dry-run` only prints the result).
 
 ## Development
 
