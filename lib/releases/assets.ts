@@ -76,6 +76,7 @@ async function uploadPackage(input: UploadInput, declared: Declared, report: Ass
   const leftovers = new Set(assets.filter((asset) => !asset.complete).map((asset) => asset.name));
   for (const file of pending) {
     try {
+      host.checkAsset(file);
       if (!dryRun) {
         await host.uploadAsset(tag, file, {replace: leftovers.has(path.basename(file))});
       }
@@ -88,16 +89,18 @@ async function uploadPackage(input: UploadInput, declared: Declared, report: Ass
 
 /** The packages with assets, or `packageName` alone. */
 function listDeclared(workspaces: Workspace[], assets: Record<string, string[]>, packageName?: string): Declared[] {
+  const isAll = packageName === undefined;
+  if (!isAll && !Object.hasOwn(assets, packageName)) {
+    throw new Error(`No assets are declared for "${packageName}"`);
+  }
   const names = new Set(workspaces.map(({name}) => name));
-  const unknown = Object.keys(assets).filter((name) => !names.has(name));
+  // Alone, a package needs no word on the others: a newer config may list ones added since this checkout.
+  const unknown = (isAll ? Object.keys(assets) : [packageName]).filter((name) => !names.has(name));
   if (unknown.length) {
     throw new Error(`assets: there is no package ${unknown.join(', ')}`);
   }
-  if (packageName && !Object.hasOwn(assets, packageName)) {
-    throw new Error(`No assets are declared for ${packageName}`);
-  }
   return workspaces
-    .filter(({name}) => (packageName ? name === packageName : Object.hasOwn(assets, name)))
+    .filter(({name}) => (isAll ? Object.hasOwn(assets, name) : name === packageName))
     .map(({name, dir, version}) => ({
       name,
       dir,

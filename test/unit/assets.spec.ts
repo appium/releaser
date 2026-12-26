@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
+import {pathToFileURL} from 'node:url';
 
 import {runCli} from '../../lib/cli/index.js';
 import {createGithubReleases, uploadAssets} from '../../lib/commands/index.js';
@@ -53,6 +57,41 @@ describe('assets', function () {
       {name: 'a-test.apk', state: 'uploaded'},
     ]);
     assert.deepEqual(await upload(), {uploaded: [], failed: []});
+  });
+
+  it('should upload from a shallow clone only if its HEAD is the tagged commit', async function (t) {
+    const config = parseConfig({schemaRev: 1, assets, skipIfOnlyCommits: ['chore(deps-dev)']});
+    await repo.change('a', 'fix: more');
+    await repo.change('a', 'chore(deps-dev): bump', 'other.js');
+    await repo.runGit('push', '--quiet', 'origin', 'main');
+    const uploadFrom = async (...args: string[]) => {
+      const root = await mkdtemp(path.join(tmpdir(), 'releaser-shallow-'));
+      t.after(() => rm(root, {recursive: true, force: true}));
+      const url = pathToFileURL((await repo.runGit('remote', 'get-url', 'origin')).trim()).href;
+      await repo.runGit('clone', '--quiet', '--depth', '1', ...args, url, root);
+      await repo.runGit('-C', root, 'fetch', '--quiet', '--depth', '1', 'origin', 'tag', 'a@1.0.0');
+      await mkdir(path.join(root, 'packages/a/out'), {recursive: true});
+      await writeFile(path.join(root, 'packages/a/out/a-test.apk'), 'test');
+      return uploadAssets({root, config, dryRun: true});
+    };
+    // The last commit alone would not count as a change.
+    const ahead = await uploadFrom('--branch', 'main');
+    assert.match(ahead.failed.at(-1)?.reason ?? '', /shallow/);
+    assert.deepEqual(ahead.uploaded, []);
+    assert.deepEqual(listNames((await uploadFrom('--branch', 'a@1.0.0')).uploaded), ['a-test.apk']);
+  });
+
+  it('should take a config from elsewhere, newer than the checkout', async function (t) {
+    const dir = await mkdtemp(path.join(tmpdir(), 'releaser-config-'));
+    t.after(() => rm(dir, {recursive: true, force: true}));
+    const file = path.join(dir, 'releaser.config.json');
+    await writeFile(file, JSON.stringify({schemaRev: 1, assets: {...assets, addedLater: ['x.apk']}}));
+    await repo.runGit('rm', '--quiet', 'releaser.config.json');
+    await repo.commit('chore: a checkout from before the config');
+    t.mock.method(console, 'log', () => {});
+    const args = ['upload-assets', '--package', 'a', '--cwd', repo.root, '--config', file];
+    assert.equal(await runCli(args), 0);
+    assert.equal((await readAssets())?.length, 2);
   });
 
   it('should not upload a build of other code than the tagged one', async function () {

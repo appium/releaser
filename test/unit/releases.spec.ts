@@ -60,6 +60,7 @@ describe('releases', function () {
       assets: {a: Object.keys(local)},
       host: {
         findAssets: async () => present.map((name) => ({name, complete: true})),
+        checkAsset: () => {},
         uploadAsset: async (_tag, file) => void uploaded.push(file),
       },
       files: {findFiles: async (pattern) => local[pattern] ?? []},
@@ -89,13 +90,22 @@ describe('releases', function () {
   it('should fail without the tag or the release', async function () {
     const local = {'out/a.apk': ['out/a.apk']};
     assert.match((await upload(local, [], {tags: []})).reasons[0], /no such tag/);
-    const host = {findAssets: async () => undefined, uploadAsset: async () => {}};
+    const host = {findAssets: async () => undefined, checkAsset: () => {}, uploadAsset: async () => {}};
     assert.match((await upload(local, [], {host})).reasons[0], /no GitHub release/);
   });
 
   it('should reject assets of an unknown or undeclared package', async function () {
     await assert.rejects(upload({}, [], {assets: {b: ['x']}}), /there is no package b/);
-    await assert.rejects(upload({}, [], {packageName: 'a', assets: {}}), /No assets are declared for a/);
+    await assert.rejects(upload({}, [], {packageName: 'a', assets: {}}), /No assets are declared for "a"/);
+    // Not the same as no `--package`.
+    await assert.rejects(upload({}, [], {packageName: ''}), /No assets are declared for ""/);
+  });
+
+  it('should not mind other packages of the config when uploading for one', async function () {
+    const assets = {a: ['out/a.apk'], added: ['x']};
+    const files = {findFiles: async () => ['out/a.apk']};
+    const {uploaded, reasons} = await upload({}, [], {assets, files, packageName: 'a'});
+    assert.deepEqual([uploaded, reasons], [['out/a.apk'], []]);
   });
 
   it('should list what releases lack, those of untagged versions aside', async function () {
@@ -106,6 +116,7 @@ describe('releases', function () {
       host: {
         // `b` has no release at all yet.
         findAssets: async (tag) => (tag === 'a@1.2.0' ? [{name: 'notes.txt', complete: true}] : undefined),
+        checkAsset: () => {},
         uploadAsset: async () => {},
       },
     });

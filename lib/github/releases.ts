@@ -1,4 +1,11 @@
+import path from 'node:path';
+
 import {captureOutput} from '../exec/index.js';
+
+// GitHub keeps such names; it turns other characters and surplus dots into single dots.
+const KEPT_NAME = /^[\w@+-]+(\.[\w@+-]+)*$/;
+// `gh release upload` reads these in a path as a label separator or a glob.
+const GH_SYNTAX = /[#*?[]/;
 
 /** The releases of a GitHub repository, through the `gh` CLI, which reads `GH_TOKEN`. */
 export class GitHubReleases {
@@ -32,6 +39,16 @@ export class GitHubReleases {
   async createRelease({tag, notes, prerelease}: {tag: string; notes: string; prerelease: boolean}): Promise<void> {
     const flags = ['--title', tag, '--notes-file', '-', '--verify-tag', ...(prerelease ? ['--prerelease'] : [])];
     await this.run(['create', tag, ...flags], notes);
+  }
+
+  /** Throws if `file` would not arrive under its own name. */
+  checkAsset(file: string): void {
+    if (!KEPT_NAME.test(path.basename(file))) {
+      throw new Error('GitHub would rename it; keep to letters, digits, `.`, `-`, `_`, `+` and `@` in the name');
+    }
+    if (GH_SYNTAX.test(file)) {
+      throw new Error('`gh` cannot take a path with `#`, `*`, `?` or `[`');
+    }
   }
 
   /** `replace` deletes an asset of the same name first. */

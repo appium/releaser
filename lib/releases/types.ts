@@ -5,17 +5,23 @@ export interface ReleaseHost {
   createRelease(release: {tag: string; notes: string; prerelease: boolean}): Promise<void>;
 }
 
+/** Where the assets of releases live. */
 export interface AssetHost {
   /** The assets of the release of `tag`; unset if there is no release. */
   findAssets(tag: string): Promise<{name: string; complete: boolean}[] | undefined>;
+  /** Throws if `file` would not arrive under its own name. */
+  checkAsset(file: string): void;
+  /** `replace` deletes an asset of the same name first. */
   uploadAsset(tag: string, file: string, options: {replace: boolean}): Promise<void>;
 }
 
+/** Finds the build outputs to upload. */
 export interface AssetFiles {
   /** The files matching a glob from the repository root. */
   findFiles(pattern: string): Promise<string[]>;
 }
 
+/** Guards against attaching a build of other code than the released one. */
 export interface AssetHistory {
   /** Whether the package in `dir` has changed since `tag`. */
   hasChangedSince(dir: string, tag: string): Promise<boolean>;
@@ -43,6 +49,7 @@ export interface ReleasesReport {
   failed: {name: string; spec: string; reason: string}[];
 }
 
+/** What to check the releases for. */
 export interface AssetsInput {
   workspaces: Workspace[];
   /** Every tag of the repository. */
@@ -52,6 +59,7 @@ export interface AssetsInput {
   host: AssetHost;
 }
 
+/** What to upload, and from where. */
 export interface UploadInput extends AssetsInput {
   files: AssetFiles;
   history: AssetHistory;

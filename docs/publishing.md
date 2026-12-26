@@ -28,17 +28,20 @@ The config declares the files that releases should carry, by package name, as gl
 A release is missing assets if a pattern matches none of its asset names, so only the file name part of a pattern
 counts there. A glob is satisfied by any one match: to notice a partial upload, list each file that must be there.
 
-Building them is up to the workflow. `plan --json` lists the releases to build for, on every run, so that a failed
-build or upload is retried by the next one. Check out the tag, build, then run
-`upload-assets --package <name>`:
+Building them is up to the [workflow](#building-assets). `plan --json` lists the releases to build for, on every
+run, so that a failed build or upload is retried by the next one. Build from the tag, then run
+`upload-assets --package <name>` in a checkout of it:
 
 - Each matching file that the release lacks is uploaded. Nothing is overwritten, except an empty asset left by a
   failed upload.
 - Nothing is uploaded if the package has changed since the tag, by the rules of `publish`. Only commits are looked
-  at, so build from a clean checkout.
+  at, so build from a clean checkout. A shallow clone is refused unless its `HEAD` is the tagged commit.
 - A missing tag, release or file is an error. Other files are still uploaded, and the exit code is 1.
 - Only current versions are looked at. Without `--package`, all declared packages are.
-- GitHub renames assets with characters such as spaces, which then never match; keep file names plain.
+- A file that GitHub would rename is refused: keep to letters, digits, `.`, `-`, `_`, `+` and `@` in names, without
+  leading, trailing or double dots. Paths must not contain `#`, `*`, `?` or `[`.
+- The config and versions are those of the checkout. A tag may predate a declared file, or the config itself, so the
+  [workflow](#building-assets) passes the current one with `--config`.
 
 ## npm
 
@@ -71,15 +74,77 @@ The commands add JSON values to the step outputs:
 
 `plan --json` also lists `pendingPublish`, the versions of `HEAD` that npm still lacks, and `missingAssets`.
 
-A job building assets can check out the tag of its package, after a `plan` job that runs once `release` is done:
+### Building assets
+
+Run these jobs after the one that runs `release`:
 
 ```yaml
+plan:
+  needs: release
+  runs-on: ubuntu-latest
+  permissions:
+    contents: read
+  outputs:
+    assets: ${{ steps.plan.outputs.assets }}
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.ref_name }} # with the release commit, unlike the commit that started the run
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    - run: npm ci --ignore-scripts
+    - id: plan
+      run: npx --no appium-releaser plan --json
+      env:
+        GH_TOKEN: ${{ github.token }} # to look up releases
+
 build-server:
   needs: plan
   if: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
   runs-on: ubuntu-latest
+  permissions:
+    contents: read
   steps:
     - uses: actions/checkout@v7
       with:
-        ref: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+        ref: refs/tags/${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+        persist-credentials: false
+    # ... build the APKs
+    - uses: actions/upload-artifact@v7
+      with:
+        name: server-apks
+        path: packages/server/apks/*.apk
+
+upload-server:
+  needs: [plan, build-server]
+  runs-on: ubuntu-latest
+  permissions:
+    contents: write
+  steps:
+    # The current releaser and config, also for a tag from before them
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.ref_name }}
+        persist-credentials: false
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    - run: npm ci --ignore-scripts
+    - uses: actions/checkout@v7
+      with:
+        ref: refs/tags/${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+        path: release
+        persist-credentials: false
+    - uses: actions/download-artifact@v8
+      with:
+        name: server-apks
+        path: release/packages/server/apks
+    - run: npx --no appium-releaser upload-assets --package my-server --cwd release --config "$PWD/releaser.config.json"
+      env:
+        GH_TOKEN: ${{ github.token }}
 ```
+
+The build runs with no right to write, and publishing to npm stays with the `release` job.

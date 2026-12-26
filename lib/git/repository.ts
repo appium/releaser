@@ -66,6 +66,10 @@ export class GitRepository {
     return (await this.run('rev-parse', 'HEAD')).trim();
   }
 
+  async resolveTag(tag: string): Promise<string> {
+    return (await this.run('rev-parse', `refs/tags/${tag}^{commit}`)).trim();
+  }
+
   /** Unset if HEAD is detached. */
   async getBranch(): Promise<string | undefined> {
     return (await this.run('branch', '--show-current')).trim() || undefined;

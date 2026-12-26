@@ -16,11 +16,21 @@ export interface UploadAssetsOptions extends Project {
 /** Uploads the declared files that the releases of the current versions lack. */
 export async function uploadAssets({root, config, packageName, dryRun}: UploadAssetsOptions): Promise<AssetsReport> {
   const repository = new GitRepository(root);
+  const hasChangedSince = createChangeCheck(repository, config);
+  const history = {
+    // Without the commits since the tag, a change could pass for one that does not count.
+    hasChangedSince: async (dir: string, tag: string) => {
+      if ((await repository.isShallow()) && (await repository.resolveTag(tag)) !== (await repository.getHead())) {
+        throw new Error(`the clone is shallow; fetch the full history, or check out ${tag}`);
+      }
+      return hasChangedSince(dir, tag);
+    },
+  };
   return uploadMissingAssets({
     ...(await readReleaseState(repository)),
     assets: config.assets,
     files: new WorkingTree(root),
-    history: {hasChangedSince: createChangeCheck(repository, config)},
+    history,
     packageName,
     dryRun,
   });

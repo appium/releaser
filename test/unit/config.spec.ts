@@ -45,6 +45,10 @@ describe('config', function () {
   it('should require files for each package with assets', function () {
     assert.throws(() => parse({assets: {a: []}}), /assets\/a: /);
     assert.throws(() => parse({assets: {a: 'x.apk'}}), /assets\/a: .*Expected "array"/);
+    for (const glob of ['/tmp/x.apk', '../x.apk', 'out/../../x.apk', 'out/..']) {
+      assert.throws(() => parse({assets: {a: [glob]}}), /assets\/a\/0: A path from the repository root/, glob);
+    }
+    assert.ok(parse({assets: {a: ['..x/y..z', './out/*.apk']}}));
   });
 
   it('should reject unknown keys', function () {
