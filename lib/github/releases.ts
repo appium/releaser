@@ -2,11 +2,16 @@ import {captureOutput} from '../exec/index.js';
 
 /** The releases of a GitHub repository, through the `gh` CLI, which reads `GH_TOKEN`. */
 export class GitHubReleases {
+  private readonly repository: string;
+
   constructor(
     private readonly root: string,
     /** Remote URL or `owner/name`; `gh` would otherwise prefer an `upstream` remote. */
-    private readonly repository: string,
-  ) {}
+    repository: string,
+  ) {
+    // A token in the URL would show up in errors, which quote the command line.
+    this.repository = repository.replace(/^([a-z][a-z\d+.-]*:\/\/)[^/]*@/i, '$1');
+  }
 
   async hasRelease(tag: string): Promise<boolean> {
     try {

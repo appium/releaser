@@ -63,7 +63,7 @@ model {
       metadata { paths 'lib/github/**' }
     }
     files = component 'files' {
-      description 'Adapter: reads and writes the working tree'
+      description 'Adapter: reads and writes the working tree and the output file of a CI step'
       metadata { paths 'lib/files/**' }
     }
     exec = component 'exec' {

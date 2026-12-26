@@ -9,6 +9,8 @@ import {captureOutput, runVisibly} from '../exec/index.js';
 const DIST_TAG = /^[a-z][\w.-]*$/i;
 // npm processes publishes asynchronously, so an accepted version can take minutes to show up.
 const APPEARANCE = {waitMs: 10 * 60_000, intervalMs: 15_000};
+// Not just "previously published", which npm also says when refusing to move `latest` back.
+const ALREADY_THERE = /publish over the previously published|previously staged version/i;
 
 /**
  * Runs a manifest script of the package in `dir`, if it has one. Unlike `npm run`, this leaves out
@@ -83,18 +85,49 @@ export async function publishPackage(
     return 'published';
   } catch (err) {
     const output = (err as {output?: string}).output ?? '';
-    if (/previously published|previously staged version/i.test(output)) {
+    if (ALREADY_THERE.test(output)) {
       return 'exists';
     }
     if (output.includes('TLOG_CREATE_ENTRY_ERROR')) {
       return 'conflict';
     }
-    throw err;
+    const reason = readErrors(output);
+    throw new Error(`${(err as Error).message}${reason && `: ${reason}`}`, {cause: err});
   }
 }
 
 /** Resolves once the registry serves the version. */
-export async function waitForPublishedVersion(root: string, name: string, version: string): Promise<void> {
-  const isServed = async () => (await listPublishedVersions(root, name)).includes(version);
-  await waitForCondition(isServed, {...APPEARANCE, error: `${name}@${version} did not appear on the registry`});
+export async function waitForPublishedVersion(
+  root: string,
+  name: string,
+  version: string,
+  timing = APPEARANCE,
+): Promise<void> {
+  let failure = '';
+  const isServed = async () => {
+    try {
+      const served = (await listPublishedVersions(root, name)).includes(version);
+      failure = '';
+      return served;
+    } catch (err) {
+      // A hiccup of the registry; the next poll may get through.
+      failure = `: ${(err as Error).message}`;
+      return false;
+    }
+  };
+  try {
+    await waitForCondition(isServed, timing);
+  } catch (err) {
+    throw new Error(`${name}@${version} did not appear on the registry${failure}`, {cause: err});
+  }
+}
+
+/** What npm reported as the error, on one line. */
+function readErrors(output: string): string {
+  const prefix = 'npm error ';
+  return output
+    .split('\n')
+    .filter((line) => line.startsWith(prefix) && !line.includes('A complete log'))
+    .map((line) => line.slice(prefix.length).trim())
+    .join(' ');
 }

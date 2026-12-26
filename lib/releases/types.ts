@@ -20,6 +20,7 @@ export interface ReleasesInput {
   dryRun?: boolean;
 }
 
+/** What creating GitHub releases did, or would do. */
 export interface ReleasesReport {
   /** Tags of the created releases. */
   created: string[];

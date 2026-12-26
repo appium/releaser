@@ -96,6 +96,19 @@ export class GitRepository {
     return Number(await this.run('rev-list', '--count', `FETCH_HEAD..${commit}`)) === 0;
   }
 
+  /** Subjects of the commits that the fetched branch has and HEAD lacks. */
+  listFetchedSubjects(): Promise<string[]> {
+    return this.listLines('log', '--format=%s', 'HEAD..FETCH_HEAD');
+  }
+
+  async fastForward(): Promise<void> {
+    await this.run('merge', '--quiet', '--ff-only', 'FETCH_HEAD');
+  }
+
+  async fetchTags(remote: string): Promise<void> {
+    await this.run('fetch', '--quiet', '--tags', remote);
+  }
+
   async stage(files: string[]): Promise<void> {
     await this.run('add', '--', ...files);
   }

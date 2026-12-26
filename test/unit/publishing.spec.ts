@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 
-import {findUnpublished, type PublishAttempt, publishQueue, type PublishRegistry} from '../../lib/publishing/index.js';
+import {
+  blockPrereleases,
+  findUnpublished,
+  type PublishAttempt,
+  publishQueue,
+  type PublishRegistry,
+} from '../../lib/publishing/index.js';
 import type {Workspace} from '../../lib/workspaces/index.js';
 
 describe('publishing', function () {
@@ -32,6 +38,66 @@ describe('publishing', function () {
       ready.map(({spec}) => spec),
       ['c@1.0.0', 'b@1.0.0', 'a@1.0.0'],
     );
+  });
+
+  it('should block the dependents of what it blocks', async function () {
+    const registry = createRegistry(async () => 'published');
+    const changed = {hasChangedSince: async (dir: string) => dir === 'packages/c'};
+    const {ready, blocked} = await findUnpublished({workspaces, tags, history: changed, registry});
+    assert.deepEqual(
+      ready.map(({name}) => name),
+      ['d'],
+    );
+    assert.deepEqual(
+      blocked.map(({name}) => name),
+      ['c', 'b', 'a'],
+    );
+  });
+
+  it('should give a dist-tag to the prereleases only, if there are any', async function () {
+    const tagged: (string | undefined)[] = [];
+    const registry: PublishRegistry = {
+      ...createRegistry(async () => 'published'),
+      publish: async (dir, distTag) => {
+        tagged.push(distTag);
+        return 'published';
+      },
+    };
+    const prerelease = {...workspace('e'), version: '1.0.0-beta.0'};
+    const publish = async (all: Workspace[]) => {
+      const existing = all.map(({name, version}) => `${name}@${version}`);
+      const queue = await findUnpublished({workspaces: all, tags: existing, history, registry});
+      await publishQueue({queue: blockPrereleases(queue, all, 'beta'), workspaces: all, registry, distTag: 'beta'});
+      return tagged.splice(0);
+    };
+    assert.deepEqual(await publish([workspace('d'), prerelease]), [undefined, 'beta']);
+    assert.deepEqual(await publish([workspace('d')]), ['beta']);
+  });
+
+  it('should publish the independent packages while npm is still processing one', async function () {
+    const events: string[] = [];
+    const {promise, resolve} = Promise.withResolvers<void>();
+    const registry: PublishRegistry = {
+      listVersions: async () => [],
+      publish: async (dir) => {
+        events.push(dir.slice('packages/'.length));
+        // `d` is last, so `c` is served once everything independent of it was tried.
+        if (dir === 'packages/d') {
+          resolve();
+        }
+        return dir === 'packages/c' ? 'exists' : 'published';
+      },
+      waitForVersion: async () => {
+        await promise;
+        events.push('c served');
+      },
+    };
+    const all = [workspace('c'), workspace('b', 'c'), workspace('d')];
+    const queue = await findUnpublished({workspaces: all, tags, history, registry});
+    // `d` before `b`, so that something independent follows the accepted `c`.
+    queue.ready.sort((one, two) => 'cdb'.indexOf(one.name) - 'cdb'.indexOf(two.name));
+    await publishQueue({queue, workspaces: all, registry});
+    assert.deepEqual(events, ['c', 'd', 'c served', 'b']);
   });
 
   it('should leave out all dependents of what fails', async function () {

@@ -4,6 +4,10 @@
 two look at the current version of each package at `HEAD`, so running them again picks up what an earlier run left
 out.
 
+A job that is run again checks out the commit from before its own release. If the remote branch is only ahead by
+release commits, `release` fast-forwards to them and carries on. If it has other new commits, nothing happens: their
+run takes over.
+
 ## GitHub releases
 
 `github-release` creates a release for each `name@version` tag that has none on the `origin` repository, private
@@ -13,11 +17,18 @@ packages included, with that version's `CHANGELOG.md` section as its notes. It n
 ## npm
 
 `publish` runs `npm publish` for each public package whose version npm lacks, dependencies first. Authentication
-and provenance are npm's, e.g. trusted publishing. `--tag <name>` sets the dist-tag, which prereleases need.
+and provenance are npm's, e.g. trusted publishing. As with `lerna`, a package without a license file gets the root
+one for the time of publishing.
+
+`--tag <name>` sets the dist-tag, which prereleases need; a prerelease without one is not published. If prereleases
+are among the versions to publish, only they get the tag, so that stable ones still reach `latest`. Otherwise all
+get it, as for a maintenance release. It must not read as a version range, such as `v1`.
 
 - A package is not published if it has changed since the tag of its version, and is left out if it has no tag yet.
+  Commits matching `skipIfOnlyCommits` do not count as a change: they never cause a release, so the package would
+  stay unpublished.
 - If a package fails, its dependents are not published, the others are, and the exit code is 1.
-- A version that npm has accepted but not served yet is waited for, for up to 10 minutes.
+- A version that npm has accepted but not served yet is waited for, for up to 10 minutes. Only its dependents wait.
 - A rejection by Sigstore's transparency log is retried.
 
 ## GitHub Actions

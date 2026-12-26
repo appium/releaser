@@ -1,5 +1,5 @@
-export {assertDistTag, publishQueue} from './publish.js';
-export {findUnpublished} from './queue.js';
+export {assertDistTag, assertPrereleasesTagged, publishQueue} from './publish.js';
+export {blockPrereleases, findUnpublished} from './queue.js';
 export type {
   PendingPackage,
   PublishAttempt,

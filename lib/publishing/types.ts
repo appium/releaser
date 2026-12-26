@@ -32,6 +32,7 @@ export interface PendingPackage {
   spec: string;
 }
 
+/** A package that was not published, and why. */
 export interface PublishFailure {
   name: string;
   spec: string;
@@ -48,6 +49,7 @@ export interface PublishQueue {
   untagged: string[];
 }
 
+/** What publishing did, or would do. */
 export interface PublishReport {
   /** `name@version` of the published packages. */
   published: string[];

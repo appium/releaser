@@ -1,6 +1,5 @@
 export {
   createGithubReleases,
-  findPendingPublishes,
   migrateProjectConfig,
   openProject,
   planRelease,

@@ -5,8 +5,9 @@ import path from 'node:path';
 // Serves `gh release view` and `gh release create` from a file next to itself.
 const SCRIPT = `#!/usr/bin/env node
 const {readFile, writeFile} = require('node:fs/promises');
-const {execFileSync} = require('node:child_process');
-const {json, text} = require('node:stream/consumers');
+const {execFile} = require('node:child_process');
+const {text} = require('node:stream/consumers');
+const {promisify} = require('node:util');
 
 (async () => {
   const [, command, tag, ...flags] = process.argv.slice(2);
@@ -21,7 +22,7 @@ const {json, text} = require('node:stream/consumers');
   }
   const repository = flags[flags.indexOf('--repo') + 1];
   // Like --verify-tag
-  execFileSync('git', ['--git-dir', repository, 'rev-parse', '--verify', '--quiet', 'refs/tags/' + tag]);
+  await promisify(execFile)('git', ['--git-dir', repository, 'rev-parse', '--verify', '--quiet', 'refs/tags/' + tag]);
   releases[tag] = {notes: await text(process.stdin), prerelease: flags.includes('--prerelease')};
   await writeFile(state, JSON.stringify(releases));
 })();

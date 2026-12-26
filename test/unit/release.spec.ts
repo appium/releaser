@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {access, mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
@@ -117,6 +117,83 @@ describe('release', function () {
   it('should publish nothing from a modified tree', async function () {
     await repo.write('packages/z/index.js', '// wip\n');
     await assert.rejects(publish(), /uncommitted changes/);
+  });
+
+  it('should lend the root license to packages without one', async function () {
+    await repo.write('LICENSE', 'root license\n');
+    await repo.write('packages/b/LICENSE.md', 'own license\n');
+    await repo.commit('chore: license');
+    await repo.runGit('push', '--quiet', 'origin', 'main');
+    await release();
+    assert.ok(registry.tarballs.get('z@1.1.0')?.includes('package/LICENSE'));
+    assert.ok(registry.tarballs.get('b@1.0.1')?.includes('package/LICENSE.md'));
+    assert.ok(!registry.tarballs.get('b@1.0.1')?.includes('package/LICENSE'));
+    await assert.rejects(access(path.join(repo.root, 'packages/z/LICENSE')), {code: 'ENOENT'});
+  });
+
+  it('should carry on when run again from before its own release commit', async function () {
+    const head = await runGit('rev-parse', 'HEAD');
+    registry.failPublish('z', {status: 500, error: 'down'});
+    await release();
+    const released = await runGit('rev-parse', 'HEAD');
+    // As a job that is run again: the old commit is checked out, and the tags have to be fetched.
+    await runGit('reset', '--quiet', '--hard', head);
+    await runGit('tag', '--delete', 'z@1.1.0', 'b@1.0.1');
+
+    const {version, npm} = await release();
+    assert.equal(version.outcome, 'nothing');
+    assert.equal(await runGit('rev-parse', 'HEAD'), released);
+    assert.deepEqual(npm.published, ['z@1.1.0', 'b@1.0.1']);
+  });
+
+  it('should leave other new commits to their own run', async function () {
+    const head = await runGit('rev-parse', 'HEAD');
+    await release();
+    await repo.change('c', 'fix: later');
+    await repo.runGit('push', '--quiet', 'origin', 'main');
+    await runGit('reset', '--quiet', '--hard', head);
+    assert.equal((await release()).version.outcome, 'superseded');
+    assert.equal(await runGit('rev-parse', 'HEAD'), head);
+  });
+
+  it('should say why npm refused, without waiting', async function () {
+    registry.add('z', '2.0.0');
+    await release();
+    const {npm} = await release();
+    assert.match(npm.failed[0].reason, /Cannot implicitly apply the "latest" tag/);
+  });
+
+  it('should publish stable versions while a prerelease lacks a dist-tag', async function () {
+    registry.failPublish('z', {status: 500, error: 'down'});
+    await release({preid: 'beta', distTag: 'beta'});
+    await repo.change('c', 'fix: stable');
+    await repo.runGit('push', '--quiet', 'origin', 'main');
+
+    const {version, npm} = await release();
+    assert.equal(version.outcome, 'released');
+    assert.deepEqual(npm.published, ['c@1.0.1']);
+    assert.deepEqual(
+      npm.failed.map(({spec}) => spec),
+      ['z@1.1.0-beta.0', 'b@1.0.1-beta.0'],
+    );
+    assert.match(npm.failed[0].reason, /needs a dist-tag/);
+  });
+
+  it('should refuse a dist-tag that npm would, before anything happens', async function () {
+    const head = await runGit('rev-parse', 'HEAD');
+    for (const distTag of ['v1', 'next!']) {
+      await assert.rejects(release({distTag}), /Invalid dist-tag/);
+    }
+    assert.equal(await runGit('rev-parse', 'HEAD'), head);
+  });
+
+  it('should word a dry run as one also with nothing to version', async function (t) {
+    registry.failPublish('z', {status: 500, error: 'down'});
+    await release();
+    const log = t.mock.method(console, 'log', () => {});
+    assert.equal(await runCli(['release', '--dry-run', '--cwd', repo.root]), 0);
+    assert.match(String(log.mock.calls[0].arguments[0]), /Packages to publish:\n - z@1\.1\.0/);
+    assert.match(String(log.mock.calls[0].arguments[0]), /No GitHub releases are missing/);
   });
 
   it('should only report in a dry run', async function () {

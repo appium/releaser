@@ -4,6 +4,7 @@ import type {AddressInfo} from 'node:net';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {json} from 'node:stream/consumers';
+import {gunzipSync} from 'node:zlib';
 
 interface Package {
   versions: string[];
@@ -24,6 +25,10 @@ export class FakeRegistry {
   private readonly faults = new Map<string, PublishFault[]>();
   /** `name@version` in the order of publishing. */
   readonly published: string[] = [];
+  /** `name@version` to the files of its tarball, and to the dist-tag it was published with. */
+  readonly tarballs = new Map<string, string[]>();
+  readonly tags = new Map<string, string>();
+  private failingReads = 0;
 
   private constructor(
     private readonly server: Server,
@@ -72,6 +77,10 @@ export class FakeRegistry {
     this.faults.set(name, faults);
   }
 
+  failReads(count: number): void {
+    this.failingReads = count;
+  }
+
   getDistTags(name: string): Record<string, string> | undefined {
     return this.packages.get(name)?.distTags;
   }
@@ -86,13 +95,21 @@ export class FakeRegistry {
   private async answer(request: IncomingMessage): Promise<[number, unknown]> {
     const name = decodeURIComponent(new URL(request.url ?? '/', 'http://registry').pathname.slice(1));
     if (request.method === 'GET') {
+      if (this.failingReads > 0) {
+        this.failingReads--;
+        return [500, {error: 'unavailable'}];
+      }
       const known = this.packages.get(name);
       return known ? [200, describePackage(name, known)] : [404, {error: 'Not found'}];
     }
     if (request.method !== 'PUT') {
       return [404, {error: 'Not found'}];
     }
-    const manifest = (await json(request)) as {versions: object; 'dist-tags': Record<string, string>};
+    const manifest = (await json(request)) as {
+      versions: object;
+      'dist-tags': Record<string, string>;
+      _attachments: Record<string, {data: string}>;
+    };
     const [version] = Object.keys(manifest.versions);
     const [distTag] = Object.keys(manifest['dist-tags']);
     const fault = this.faults.get(name)?.shift();
@@ -103,6 +120,8 @@ export class FakeRegistry {
       return [fault.status, {error: fault.error}];
     }
     this.published.push(`${name}@${version}`);
+    this.tags.set(`${name}@${version}`, distTag);
+    this.tarballs.set(`${name}@${version}`, listFiles(Object.values(manifest._attachments)[0].data));
     return [201, {ok: true}];
   }
 }
@@ -110,6 +129,20 @@ export class FakeRegistry {
 function describePackage(name: string, {versions, distTags}: Package): unknown {
   const entries = versions.map((version) => [version, {name, version, dist: {tarball: 'none', shasum: 'none'}}]);
   return {name, 'dist-tags': distTags, versions: Object.fromEntries(entries)};
+}
+
+/** The file names in a base64 encoded `.tgz`. */
+function listFiles(data: string): string[] {
+  const archive = gunzipSync(Buffer.from(data, 'base64'));
+  const names: string[] = [];
+  // Each entry is a 512 byte header, holding name and octal size, then the content in 512 byte blocks.
+  for (let offset = 0; offset < archive.length && archive[offset];) {
+    const read = (start: number, length: number) =>
+      archive.toString('utf8', offset + start, offset + start + length).replace(/\0.*$/s, '');
+    names.push(read(0, 100));
+    offset += 512 + Math.ceil(Number.parseInt(read(124, 12), 8) / 512) * 512;
+  }
+  return names;
 }
 
 function setEnvironment(values: NodeJS.ProcessEnv): void {

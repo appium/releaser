@@ -1,5 +1,3 @@
-import {appendFile} from 'node:fs/promises';
-
 import type {ReleaseResult, VersionResult} from '../commands/index.js';
 import type {PublishReport} from '../publishing/index.js';
 import type {ReleasesReport} from '../releases/index.js';
@@ -38,19 +36,9 @@ export function describePublish({published, failed, untagged}: PublishReport, dr
   ].join('\n');
 }
 
-export function describeRelease({version, github, npm}: ReleaseResult): string {
+export function describeRelease({version, github, npm}: ReleaseResult, dryRun?: boolean): string {
   if (version.outcome === 'superseded') {
     return describeVersion(version);
   }
-  const dryRun = version.outcome === 'dry-run';
   return [describeVersion(version), describeGithubReleases(github, dryRun), describePublish(npm, dryRun)].join('\n\n');
-}
-
-/** Hands lists to later steps of a GitHub Actions job, as JSON; does nothing outside of one. */
-export async function writeGithubOutput(outputs: Record<string, string[]>): Promise<void> {
-  const file = process.env.GITHUB_OUTPUT;
-  if (file) {
-    const lines = Object.entries(outputs).map(([name, values]) => `${name}=${JSON.stringify(values)}\n`);
-    await appendFile(file, lines.join(''));
-  }
 }

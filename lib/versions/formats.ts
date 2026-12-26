@@ -7,6 +7,11 @@ export function formatTag(name: string, version: string): string {
   return `${name}@${version}`;
 }
 
+/** The package of a `name@version` tag. */
+export function parseTagName(tag: string): string {
+  return tag.slice(0, tag.lastIndexOf('@'));
+}
+
 /** The tag of the highest released version of `name` among `tags`. */
 export function findLastTag(name: string, tags: string[]): string | undefined {
   const prefix = formatTag(name, '');

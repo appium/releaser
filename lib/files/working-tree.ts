@@ -1,5 +1,7 @@
-import {mkdir, readFile, rm, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+
+const LICENSE_FILE = /^licen[cs]e(\..+)?$/i;
 
 /** The checked out files of a repository. */
 export class WorkingTree {
@@ -28,9 +30,28 @@ export class WorkingTree {
     await writeFile(target, content);
   }
 
+  /** Runs `run` with the root license copied into `dir`, if that has none, as lerna does to publish. */
+  async lendLicense<T>(dir: string, run: () => Promise<T>): Promise<T> {
+    const [license, own] = await Promise.all([this.findLicense('.'), this.findLicense(dir)]);
+    if (!license || own) {
+      return run();
+    }
+    const copy = path.join(this.root, dir, license);
+    await copyFile(path.join(this.root, license), copy);
+    try {
+      return await run();
+    } finally {
+      await rm(copy, {force: true});
+    }
+  }
+
   /** Deletes the files that did not exist before they were written. */
   async removeCreated(): Promise<void> {
     await Promise.all([...this.created].map((file) => rm(path.join(this.root, file), {force: true})));
     this.created.clear();
+  }
+
+  private async findLicense(dir: string): Promise<string | undefined> {
+    return (await readdir(path.join(this.root, dir))).find((file) => LICENSE_FILE.test(file));
   }
 }
