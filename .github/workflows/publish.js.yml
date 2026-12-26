@@ -25,7 +25,7 @@ jobs:
       with:
         node-version: lts/*
         check-latest: true
-    - uses: SocketDev/action@937f824ec476dfd164d4a4d9995751427b0be143 # v1.3.0
+    - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
       with:
         mode: firewall-free
     - run: sfw npm install --no-package-lock
@@ -56,7 +56,7 @@ jobs:
           exit 1
         fi
       name: Check that the current version is tagged
-    - uses: SocketDev/action@937f824ec476dfd164d4a4d9995751427b0be143 # v1.3.0
+    - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
       with:
         mode: firewall-free
     - run: sfw npm install --no-package-lock --ignore-scripts
