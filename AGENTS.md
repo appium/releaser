@@ -25,8 +25,8 @@ changing what gets released or to what version.
   nothing else. Files inside a domain import their siblings directly, never the barrel.
 - Fix a failing check by changing the code. Add an edge to the model only if the dependency is intended, and explain
   why in the PR description.
-- Test a domain through its `index.ts`, with fakes for its ports. Real git repositories belong in adapter and
-  `commands` tests.
+- Test a domain through its `index.ts`, with fakes for its ports. Real git repositories belong in adapter,
+  `commands` and `cli` tests.
 
 ## Constraints
 

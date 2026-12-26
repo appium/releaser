@@ -50,7 +50,7 @@ export class GitRepository {
   }
 
   listCommitSubjects({from, to, ...paths}: PathQuery & {from: string; to: string}): Promise<string[]> {
-    return this.listLines('log', '--format=%s', `${from}..${to}`, '--', ...buildPathspecs(paths));
+    return this.listLines('log', '--no-merges', '--format=%s', `${from}..${to}`, '--', ...buildPathspecs(paths));
   }
 
   private async run(...args: string[]): Promise<string> {

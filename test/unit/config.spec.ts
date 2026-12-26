@@ -13,8 +13,9 @@ describe('config', function () {
   });
 
   it('should reject globs that git pathspecs cannot express', function () {
-    assert.throws(() => parseConfig({ignoreChanges: ['!a']}), /braces or negation/);
-    assert.throws(() => parseConfig({ignoreChanges: ['*.{md,txt}']}), /braces or negation/);
+    assert.throws(() => parseConfig({ignoreChanges: ['!a']}), /negation, braces or extglobs/);
+    assert.throws(() => parseConfig({ignoreChanges: ['*.{md,txt}']}), /negation, braces or extglobs/);
+    assert.throws(() => parseConfig({ignoreChanges: ['**/*.+(txt|md)']}), /negation, braces or extglobs/);
   });
 
   it('should reject changelog type settings that the preset ignores', function () {

@@ -31,5 +31,6 @@ export function collectWithDependents(names: Iterable<string>, dependents: Map<s
 }
 
 function isLocalRange(range: string, version: string): boolean {
-  return /^(workspace|file|link):/.test(range) || semver.satisfies(version, range);
+  // Like npm, `*` links any local version; semver alone would leave out prereleases.
+  return range === '*' || range === '' || /^(workspace|file|link):/.test(range) || semver.satisfies(version, range);
 }

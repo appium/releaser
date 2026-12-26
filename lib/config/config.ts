@@ -46,10 +46,10 @@ export function parseConfig(raw: unknown): ReleaserConfig {
   }
   assertStrings('ignoreChanges', ignoreChanges);
   assertStrings('skipIfOnlyCommits', skipIfOnlyCommits);
-  // Git pathspecs have no braces or negation.
-  const unsupported = ignoreChanges.find((glob) => glob.startsWith('!') || glob.includes('{'));
+  // Git pathspecs have no negation, braces or extglobs.
+  const unsupported = ignoreChanges.find((glob) => glob.startsWith('!') || /\{|[?*+@!]\(/.test(glob));
   if (unsupported) {
-    throw new Error(`ignoreChanges does not support braces or negation: ${unsupported}`);
+    throw new Error(`ignoreChanges does not support negation, braces or extglobs: ${unsupported}`);
   }
   if (changelogTypes !== undefined) {
     assertCommitTypes(changelogTypes);

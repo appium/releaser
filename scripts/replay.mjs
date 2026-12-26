@@ -4,7 +4,8 @@ import {execFile} from 'node:child_process';
 import path from 'node:path';
 import {parseArgs, promisify} from 'node:util';
 
-import {parseConfig, planRelease} from '../build/lib/index.js';
+import {planPastRelease} from '../build/lib/commands/index.js';
+import {parseConfig} from '../build/lib/index.js';
 import {getPrereleaseId, parseReleaseMessage} from '../build/lib/versions/index.js';
 
 const SKIP_SCRIPT = 'scripts/lerna-skip-dev-deps.mjs';
@@ -48,8 +49,8 @@ async function replay(root, commit) {
   const ref = `${commit}^`;
   try {
     const config = await buildHistoricConfig(root, ref);
-    const options = {root, config, ref, allowExistingTags: true};
-    let plan = await planRelease(options);
+    const options = {root, config, ref};
+    let plan = await planPastRelease(options);
     // `--preid` and `--graduate` are manual flags; infer them from releases that entered or left a prerelease.
     const changes = plan.releases
       .filter((r) => released.has(r.name))
@@ -57,7 +58,7 @@ async function replay(root, commit) {
     const preid = changes.find(({before, after}) => after && after !== before)?.after;
     const graduate = changes.some(({before, after}) => before && !after);
     if (preid || graduate) {
-      plan = await planRelease({...options, preid, graduate: !preid && graduate});
+      plan = await planPastRelease({...options, preid, graduate: !preid && graduate});
     }
     const planned = new Map(plan.releases.map((r) => [r.name, r.to]));
     return [...new Set([...released.keys(), ...planned.keys()])]

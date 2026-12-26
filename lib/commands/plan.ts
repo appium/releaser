@@ -13,13 +13,20 @@ export interface PlanReleaseOptions {
   ref?: string;
   preid?: string;
   graduate?: boolean;
-  /** Plan versions that are already tagged, to replay past releases. */
-  allowExistingTags?: boolean;
 }
 
 /** Plans the release of `ref`. Reads git objects only, so it needs no checkout. */
-export async function planRelease(options: PlanReleaseOptions): Promise<Plan> {
-  const {root, config, ref = 'HEAD', preid, graduate, allowExistingTags} = options;
+export function planRelease(options: PlanReleaseOptions): Promise<Plan> {
+  return buildPlan(options, false);
+}
+
+/** Like `planRelease` for a release already tagged; only for `scripts/replay.mjs`, not public. */
+export function planPastRelease(options: PlanReleaseOptions): Promise<Plan> {
+  return buildPlan(options, true);
+}
+
+async function buildPlan(options: PlanReleaseOptions, allowExistingTags: boolean): Promise<Plan> {
+  const {root, config, ref = 'HEAD', preid, graduate} = options;
   const repository = new GitRepository(root);
   if (await repository.isShallow()) {
     throw new Error('The clone is shallow; fetch the full history and tags first');

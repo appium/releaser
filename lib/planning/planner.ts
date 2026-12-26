@@ -1,3 +1,5 @@
+import semver from 'semver';
+
 import {findLastTag, formatTag, getPrereleaseId, incrementVersion} from '../versions/index.js';
 import {collectWithDependents, mapDependents} from '../workspaces/index.js';
 import {detectChange} from './changes.js';
@@ -51,6 +53,7 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
         };
       }),
   );
+  assertVersionsAdvance(releases);
   if (!input.allowExistingTags) {
     assertPlannedTagsFree(releases, input.allTags);
   }
@@ -75,6 +78,18 @@ function assertReleaseTagsReachable({workspaces, tags, allTags}: PlanInput): voi
     throw new Error(
       `Release tags of current versions are not in the history being released: ${unreachable.join(', ')}. ` +
         'Was the branch rebased? Move the tags to the rewritten release commits.',
+    );
+  }
+}
+
+/** A prerelease id sorting below the current one would move backwards, behind the last tag. */
+function assertVersionsAdvance(releases: PlannedRelease[]): void {
+  const backwards = releases
+    .filter(({from, to}) => !semver.gt(to, from))
+    .map(({name, from, to}) => `${name} ${from} -> ${to}`);
+  if (backwards.length) {
+    throw new Error(
+      `Versions would not increase: ${backwards.join(', ')}. Does the prerelease id sort below the current one?`,
     );
   }
 }

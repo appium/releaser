@@ -64,6 +64,11 @@ describe('planning', function () {
     assert.deepEqual((await planVersions({...input, preid: 'rc'}, commits)).releases, ['a@2.0.0-rc.0', 'c@1.0.1-rc.0']);
   });
 
+  it('should reject a prerelease id that moves a version backwards', async function () {
+    const input = {workspaces: [createWorkspace('a', '2.0.0-rc.0')], tags: ['a@2.0.0-rc.0'], preid: 'beta'};
+    await assert.rejects(planVersions(input, {a: ['fix: x']}), /not increase: a 2\.0\.0-rc\.0 -> 2\.0\.0-beta\.0\./);
+  });
+
   it('should graduate unchanged prereleases', async function () {
     const prereleased = [createWorkspace('a', '2.0.0-beta.0')];
     const input = {workspaces: prereleased, tags: ['a@2.0.0-beta.0'], graduate: true};

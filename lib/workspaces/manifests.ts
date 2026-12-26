@@ -2,7 +2,7 @@ import path from 'node:path';
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
 // npm's naming rules, legacy capitals included; names end up in tags, git arguments and markdown.
-const PACKAGE_NAME = /^(?:@[a-z\d~-][a-z\d._~-]*\/)?[a-z\d~][a-z\d._~-]*$/i;
+const PACKAGE_NAME = /^(?:@[a-z\d._~-]+\/[a-z\d_~-]|[a-z\d~])[a-z\d._~-]*$/i;
 
 /** The repository files as of one point in time. */
 export interface FileSource {

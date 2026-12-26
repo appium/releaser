@@ -38,10 +38,28 @@ describe('workspaces', function () {
   });
 
   it('should reject a name that npm would not accept', async function () {
-    for (const name of ['a|b', 'a`b', 'a\nb', '-a', '@scope/a b']) {
+    for (const name of ['a|b', 'a`b', 'a\nb', '-a', '_a', '@scope/.a', '@scope/a b']) {
       const source = createSource({'package.json': ROOT, 'packages/a/package.json': {name, version: '1.0.0'}});
       await assert.rejects(readWorkspaces(source), /invalid "name"/);
     }
+  });
+
+  it('should accept the names npm accepts', async function () {
+    for (const name of ['a', 'Legacy', '@scope/_a', '@scope/-a', '@_scope/a']) {
+      const source = createSource({'package.json': ROOT, 'packages/a/package.json': {name, version: '1.0.0'}});
+      assert.equal((await readWorkspaces(source))[0].name, name);
+    }
+  });
+
+  it('should follow a `*` range to a local prerelease', async function () {
+    const workspaces = await readWorkspaces(
+      createSource({
+        'package.json': ROOT,
+        'packages/a/package.json': {name: 'a', version: '2.0.0-beta.0'},
+        'packages/b/package.json': {name: 'b', version: '1.0.0', dependencies: {a: '*'}},
+      }),
+    );
+    assert.deepEqual([...collectWithDependents(['a'], mapDependents(workspaces))], ['a', 'b']);
   });
 
   it('should collect transitive dependents with a matching range', async function () {

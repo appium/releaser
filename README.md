@@ -21,7 +21,7 @@ commits touching the package.
 
 Planning fails if the tag of a current version exists but is not in the history, as after a rebase. Otherwise
 packages would be released again. It also fails if a planned version is already tagged, e.g.
-in a checkout that is behind.
+in a checkout that is behind, or not higher than the current one, as with a `--preid` sorting below it.
 
 ## Configuration
 
