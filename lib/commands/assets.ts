@@ -27,13 +27,7 @@ export async function uploadAssets({root, config, packageName, dryRun}: UploadAs
 }
 
 /** What `plan` adds about releases that lack declared assets. */
-export async function findReleaseAssets({
-  root,
-  config,
-}: {
-  root: string;
-  config: ReleaserConfig;
-}): Promise<MissingAssets[]> {
+export async function findReleaseAssets({root, config}: Project): Promise<MissingAssets[]> {
   // Spares a repository without assets the need for `gh`.
   if (!Object.keys(config.assets).length) {
     return [];

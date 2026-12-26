@@ -71,12 +71,15 @@ The commands add JSON values to the step outputs:
 
 `plan --json` also lists `pendingPublish`, the versions of `HEAD` that npm still lacks, and `missingAssets`.
 
-A job building assets can check out the tag of its package:
+A job building assets can check out the tag of its package, after a `plan` job that runs once `release` is done:
 
 ```yaml
-if: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
-# ...
-  - uses: actions/checkout@v7
-    with:
-      ref: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+build-server:
+  needs: plan
+  if: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ fromJSON(needs.plan.outputs.assets)['my-server'] }}
 ```
