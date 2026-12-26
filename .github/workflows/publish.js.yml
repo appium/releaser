@@ -5,10 +5,13 @@ on:
   push:
     branches: [ main ]
 
+# One release at a time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 permissions:
   contents: write
-  pull-requests: write
-  issues: write
   id-token: write # to enable use of OIDC for trusted publishing and npm provenance
 
 jobs:
@@ -16,18 +19,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # releases are planned from the history and its tags
     - uses: actions/setup-node@v7
       with:
-        node-version: lts/* # semantic-release needs Node >=26.13
+        node-version: lts/*
         check-latest: true
     - uses: SocketDev/action@v1
       with:
         mode: firewall-free
     - run: sfw npm install --no-package-lock
-      name: Install dependencies
+      name: Install dependencies and build
     - run: npm run test
       name: Run unit tests
-    - run: npx semantic-release
+    - run: |
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      name: Set the author of the release commit
+    # The tool releases itself with the code just built.
+    - run: node bin/appium-releaser.js release
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_TOKEN: ${{ github.token }}
       name: Release

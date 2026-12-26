@@ -9,6 +9,15 @@ finishing. `npm run replay -- <repo>` compares plans with the release history of
 changing what gets released or to what version. With `--apply` it also compares the files `version` writes, using
 the `node_modules` of that checkout for its scripts.
 
+## Releases
+
+A merge to `main` releases the package with its own code (`.github/workflows/publish.js.yml`). PRs are squash-merged,
+so the PR title is the commit that picks the version. Any change outside `.github/` and `test/` releases at least a
+patch, except `build(deps-dev)` commits.
+
+If a bug blocks the release of its own fix, release with an earlier version, from outside the checkout:
+`npx @appium/releaser@<version> release --cwd <checkout>`.
+
 ## Documentation
 
 Keep `README.md` to what is needed to start using the tool; details go into `docs/`.

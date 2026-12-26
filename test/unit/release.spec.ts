@@ -241,3 +241,55 @@ describe('release', function () {
     assert.equal(outputs[0], 'versioned=["b@1.0.1","z@1.1.0"]');
   });
 });
+
+describe('release of a repository without workspaces', function () {
+  const config = parseConfig({schemaRev: 1, ignoreChanges: ['test/**']});
+  const released = '## [1.0.0](https://example.com/compare/v0.9.0...v1.0.0) (2026-01-01)';
+  let repo: TestRepo;
+  let registry: FakeRegistry;
+  let gh: FakeGh;
+
+  beforeEach(async function () {
+    registry = await FakeRegistry.start();
+    gh = await FakeGh.install();
+    repo = await TestRepo.create();
+    const scripts = Object.fromEntries(
+      ['preversion', 'version', 'postversion'].map((name) => [name, `echo ${name} >> scripts.log`]),
+    );
+    await repo.writeJson('package.json', {name: '@scope/solo', version: '1.0.0', scripts});
+    await repo.write('CHANGELOG.md', `${released}\n\n* the first one\n`);
+    await repo.commit('chore: init');
+    await repo.tag('@scope/solo@1.0.0');
+    registry.add('@scope/solo', '1.0.0');
+    await repo.addRemote();
+  });
+
+  afterEach(async function () {
+    await gh.remove();
+    await registry.stop();
+    await repo.remove();
+  });
+
+  it('should release the root package', async function () {
+    const release = () => releasePackages({root: repo.root, config});
+    await repo.write('test/a.spec.js', '// a test\n');
+    await repo.commit('test: add a test');
+    assert.equal((await release()).version.outcome, 'nothing');
+
+    await repo.write('index.js', '// a feature\n');
+    await repo.commit('feat: add something');
+    const {version, github, npm} = await release();
+    assert.equal(version.outcome, 'released');
+    assert.deepEqual(github.created, ['@scope/solo@1.1.0']);
+    assert.deepEqual(npm, {published: ['@scope/solo@1.1.0'], failed: [], untagged: []});
+    assert.equal(JSON.parse(await repo.read('package.json')).version, '1.1.0');
+    assert.equal(await repo.read('scripts.log'), 'preversion\nversion\npostversion\n');
+    const changelog = await repo.read('CHANGELOG.md');
+    assert.ok(changelog.indexOf('add something') < changelog.indexOf(released));
+    assert.match(changelog, /the first one/);
+    assert.match((await gh.readReleases())['@scope/solo@1.1.0'].notes, /add something/);
+    assert.equal((await repo.runGit('log', '-1', '--format=%B')).trim(), 'chore: publish\n\n - @scope/solo@1.1.0');
+
+    assert.equal((await release()).version.outcome, 'nothing');
+  });
+});

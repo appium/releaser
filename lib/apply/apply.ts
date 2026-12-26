@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import type {PlannedRelease} from '../planning/index.js';
 import {sortByDependencies} from '../workspaces/index.js';
 import {prependEntry} from './changelog.js';
@@ -11,12 +13,12 @@ import type {ApplyInput, ReleaseScripts} from './types.js';
 export async function applyReleases({releases, files, scripts, renderEntry}: ApplyInput): Promise<string[]> {
   const versions = new Map(releases.map(({name, to}) => [name, to]));
   const written: string[] = [];
-  await scripts.runScript('.', 'preversion');
+  await runRootScript(releases, scripts, 'preversion');
   // One at a time, dependencies first, as the scripts of a package may rely on them.
   for (const release of sortReleases(releases)) {
     const {name, dir, to, dependencies} = release;
     await scripts.runScript(dir, 'preversion');
-    const manifestFile = `${dir}/package.json`;
+    const manifestFile = path.posix.join(dir, 'package.json');
     // Read after `preversion`, which may have changed it.
     const manifest = await files.readFile(manifestFile);
     if (manifest === undefined) {
@@ -25,12 +27,12 @@ export async function applyReleases({releases, files, scripts, renderEntry}: App
     const ranges = new Map(dependencies.map((dependency) => [dependency, versions.get(dependency) as string]));
     await files.writeFile(manifestFile, updateManifest(manifest, to, ranges));
     await scripts.runScript(dir, 'version');
-    const changelogFile = `${dir}/CHANGELOG.md`;
+    const changelogFile = path.posix.join(dir, 'CHANGELOG.md');
     const [changelog, entry] = await Promise.all([files.readFile(changelogFile), renderEntry(release)]);
     await files.writeFile(changelogFile, prependEntry(changelog, entry, name));
     written.push(manifestFile, changelogFile);
   }
-  await scripts.runScript('.', 'version');
+  await runRootScript(releases, scripts, 'version');
   return written;
 }
 
@@ -39,7 +41,14 @@ export async function runPostversionScripts(releases: PlannedRelease[], scripts:
   for (const {dir} of sortReleases(releases)) {
     await scripts.runScript(dir, 'postversion');
   }
-  await scripts.runScript('.', 'postversion');
+  await runRootScript(releases, scripts, 'postversion');
+}
+
+/** Runs a script of the repository root, unless the root is itself a released package and ran it. */
+async function runRootScript(releases: PlannedRelease[], scripts: ReleaseScripts, name: string): Promise<void> {
+  if (!releases.some(({dir}) => dir === '.')) {
+    await scripts.runScript('.', name);
+  }
 }
 
 function sortReleases(releases: PlannedRelease[]): PlannedRelease[] {

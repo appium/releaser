@@ -32,6 +32,21 @@ describe('workspaces', function () {
     );
   });
 
+  it('should read the root package alone without workspaces', async function () {
+    for (const workspaces of [undefined, [], {packages: []}]) {
+      const root = {name: '@scope/solo', version: '1.2.3', workspaces, dependencies: {semver: '^7.0.0'}};
+      const [solo, ...others] = await readWorkspaces(createSource({'package.json': root}));
+      assert.deepEqual([solo.name, solo.dir, solo.version, solo.private], ['@scope/solo', '.', '1.2.3', false]);
+      assert.equal(others.length, 0);
+    }
+  });
+
+  it('should require a name and a version of a root package without workspaces', async function () {
+    for (const root of [{private: true}, {name: 'solo'}, {version: '1.0.0'}]) {
+      await assert.rejects(readWorkspaces(createSource({'package.json': root})), /declares no "workspaces"/);
+    }
+  });
+
   it('should require a version of a public package', async function () {
     const source = createSource({'package.json': ROOT, 'packages/a/package.json': {name: 'a'}});
     await assert.rejects(readWorkspaces(source), /needs a "name" and a "version"/);

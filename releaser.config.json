@@ -1,0 +1,20 @@
+{
+  "$schema": "./schema/releaser.config.schema.json",
+  "schemaRev": 1,
+  "allowBranches": ["main"],
+  "ignoreChanges": [".github/**", "test/**"],
+  "skipIfOnlyCommits": ["build(deps-dev)"],
+  "changelogTypes": [
+    {"type": "feat", "section": "Features"},
+    {"type": "fix", "section": "Bug Fixes"},
+    {"type": "perf", "section": "Performance Improvements"},
+    {"type": "revert", "section": "Reverts"},
+    {"type": "chore", "section": "Miscellaneous Chores"},
+    {"type": "refactor", "section": "Code Refactoring"},
+    {"type": "docs", "section": "Documentation", "effect": "hidden"},
+    {"type": "style", "section": "Styles", "effect": "hidden"},
+    {"type": "test", "section": "Tests", "effect": "hidden"},
+    {"type": "build", "section": "Build System", "effect": "hidden"},
+    {"type": "ci", "section": "Continuous Integration", "effect": "hidden"}
+  ]
+}

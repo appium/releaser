@@ -53,6 +53,14 @@ describe('apply', function () {
     assert.deepEqual(scripts, ['b postversion', 'a postversion', '. postversion']);
   });
 
+  it('should run the scripts of a released root package once', async function () {
+    const release = {...createRelease('solo'), dir: '.'};
+    const {scripts, written} = await apply([release], {'package.json': formatManifest({})});
+    await runPostversionScripts([release], {runScript: async (dir, name) => void scripts.push(`${dir} ${name}`)});
+    assert.deepEqual(scripts, ['. preversion', '. version', '. postversion']);
+    assert.deepEqual(written, ['package.json', 'CHANGELOG.md']);
+  });
+
   it('should rewrite only the first collection holding a released dependency', async function () {
     const before = {
       name: 'a',
