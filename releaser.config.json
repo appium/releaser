@@ -4,7 +4,7 @@
   "allowBranches": ["main"],
   "tagFormat": "v{version}",
   "ignoreChanges": [".github/**", "test/**"],
-  "skipIfOnlyCommits": ["build(deps-dev)"],
+  "skipIfOnlyCommits": ["build(deps-dev)", "docs:", "docs("],
   "changelogTypes": [
     {"type": "feat", "section": "Features"},
     {"type": "fix", "section": "Bug Fixes"},
