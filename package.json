@@ -58,7 +58,7 @@
     "test": "node --test --enable-source-maps --test-timeout=60000 \"./build/test/unit/**/*.spec.js\""
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.9",
+    "@cfworker/json-schema": "^4.2.0",
     "@conventional-changelog/git-client": "^3.2.1",
     "asyncbox": "^7.1.0",
     "conventional-changelog": "^8.1.3",
