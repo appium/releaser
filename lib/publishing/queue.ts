@@ -8,10 +8,7 @@ import type {PendingPackage, PublishQueue, QueueInput} from './types.js';
 export async function findUnpublished(input: QueueInput): Promise<PublishQueue> {
   const {workspaces, tags, history, registry, tagFormat} = input;
   const existing = new Set(tags);
-  const packages = sortByDependencies(
-    workspaces.filter((workspace) => !workspace.private),
-    ({dependencies}) => dependencies.keys(),
-  );
+  const packages = orderPublicWorkspaces(workspaces);
   const published = await Promise.all(packages.map(({name}) => registry.listVersions(name)));
 
   const queue: PublishQueue = {ready: [], blocked: [], untagged: []};
@@ -55,4 +52,57 @@ function blockDependents(queue: PublishQueue, workspaces: Workspace[]): PublishQ
     ready: queue.ready.filter(({name}) => !affected.has(name)),
     blocked: [...queue.blocked, ...held],
   };
+}
+
+/**
+ * Orders public packages dependencies-first, following transitive paths through private workspaces
+ * without letting a cycle through a private workspace override a direct public dependency.
+ */
+function orderPublicWorkspaces(workspaces: Workspace[]): Workspace[] {
+  const publicWorkspaces = workspaces.filter((workspace) => !workspace.private);
+  const byName = new Map(workspaces.map((workspace) => [workspace.name, workspace]));
+  const publicNames = new Set(publicWorkspaces.map(({name}) => name));
+
+  const isPubliclyReachable = (from: string, target: string): boolean => {
+    const seen = new Set<string>([from]);
+    for (const current of seen) {
+      for (const dep of byName.get(current)?.dependencies.keys() ?? []) {
+        if (!publicNames.has(dep)) {
+          continue;
+        }
+        if (dep === target) {
+          return true;
+        }
+        seen.add(dep);
+      }
+    }
+    return false;
+  };
+
+  const effectiveDeps = new Map<string, string[]>();
+  for (const workspace of publicWorkspaces) {
+    const deps = new Set<string>();
+    const visitedPrivate = new Set<string>();
+    for (const dep of workspace.dependencies.keys()) {
+      if (publicNames.has(dep)) {
+        deps.add(dep);
+      } else if (byName.has(dep)) {
+        visitedPrivate.add(dep);
+      }
+    }
+    for (const privateName of visitedPrivate) {
+      for (const dep of byName.get(privateName)?.dependencies.keys() ?? []) {
+        if (publicNames.has(dep)) {
+          if (dep !== workspace.name && !isPubliclyReachable(dep, workspace.name)) {
+            deps.add(dep);
+          }
+        } else if (byName.has(dep)) {
+          visitedPrivate.add(dep);
+        }
+      }
+    }
+    effectiveDeps.set(workspace.name, [...deps]);
+  }
+
+  return sortByDependencies(publicWorkspaces, ({name}) => effectiveDeps.get(name) ?? []);
 }

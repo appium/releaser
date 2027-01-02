@@ -40,6 +40,58 @@ describe('publishing', function () {
     );
   });
 
+  it('should order and block public packages linked transitively through a private workspace', async function () {
+    const all = [workspace('a', 'p'), {...workspace('p', 'z'), private: true}, workspace('z')];
+    const allTags = ['a@1.0.0', 'z@1.0.0'];
+    const registry = createRegistry(async (dir) => {
+      if (dir === 'packages/z') {
+        throw new Error('refused');
+      }
+      return 'published';
+    });
+    const queue = await findUnpublished({workspaces: all, tags: allTags, history, registry});
+    assert.deepEqual(
+      queue.ready.map(({spec}) => spec),
+      ['z@1.0.0', 'a@1.0.0'],
+    );
+    const {published, failed} = await publishQueue({queue, workspaces: all, registry});
+    assert.deepEqual(published, []);
+    assert.deepEqual(
+      failed.map(({name}) => name),
+      ['z', 'a'],
+    );
+    assert.equal(failed[1].reason, 'a dependency was not published');
+  });
+
+  it('should prioritize direct public dependencies over cycles through a private workspace', async function () {
+    // Public `base` devDepends on private `utils`, `utils` depends on public `driver`,
+    // and public `driver` directly depends on `base`.
+    const all = [
+      workspace('base', 'utils'),
+      workspace('driver', 'base'),
+      {...workspace('utils', 'driver'), private: true},
+    ];
+    const allTags = ['base@1.0.0', 'driver@1.0.0'];
+    const registry = createRegistry(async (dir) => {
+      if (dir === 'packages/base') {
+        throw new Error('refused');
+      }
+      return 'published';
+    });
+    const queue = await findUnpublished({workspaces: all, tags: allTags, history, registry});
+    assert.deepEqual(
+      queue.ready.map(({spec}) => spec),
+      ['base@1.0.0', 'driver@1.0.0'],
+    );
+    const {published, failed} = await publishQueue({queue, workspaces: all, registry});
+    assert.deepEqual(published, []);
+    assert.deepEqual(
+      failed.map(({name}) => name),
+      ['base', 'driver'],
+    );
+    assert.equal(failed[1].reason, 'a dependency was not published');
+  });
+
   it('should block the dependents of what it blocks', async function () {
     const registry = createRegistry(async () => 'published');
     const changed = {hasChangedSince: async (dir: string) => dir === 'packages/c'};
